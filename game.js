@@ -30,6 +30,7 @@ const fog=scene.fog=new T.Fog(0xfff4cf,80,1300),sky=new T.Mesh(new T.SphereGeome
 scene.add(sky)
 const sun=new T.DirectionalLight(0xffedc7,2),ambient=new T.HemisphereLight(0xfffaf1,0xa9c1b5,1.6)
 sun.position.set(-200,330,180);scene.add(sun,ambient)
+const legacy=new T.Group();scene.add(legacy)
 const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})
 let xyz=[],rgb=[]
 function tri(a,b,c,col){
@@ -42,7 +43,7 @@ function flush(){
  let geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.computeVertexNormals()
- scene.add(new T.Mesh(geo,mat));xyz=[];rgb=[]
+ legacy.add(new T.Mesh(geo,mat));xyz=[];rgb=[]
 }
 // Lower just the terrain beneath the smoothed road deck.
 let grid=D.a.map((row,j)=>row.map((h,i)=>new V(D.x+i*20,h-.28,D.z+j*20)))
@@ -62,6 +63,7 @@ for(let j=1;j<grid.length;j++){
  if(j%36===0)flush()
 }
 flush()
+const terrainOnly=legacy.children.slice()
 function deck(s,t,a,b,y,col){quad(pos(s,a,y),pos(s,b,y),pos(t,b,y),pos(t,a,y),col)}
 for(let s=-18;s<L+15;s+=3){
  let t=s+3
@@ -96,10 +98,11 @@ const groups=[]
 function publish(){
  for(let [g,items] of batches){
  let m=new T.InstancedMesh(g,new T.MeshLambertMaterial({flatShading:true}),items.length)
- items.forEach(([a,c],i)=>{m.setMatrixAt(i,a);m.setColorAt(i,c)});m.computeBoundingSphere();groups.push(m);scene.add(m)
+ items.forEach(([a,c],i)=>{m.setMatrixAt(i,a);m.setColorAt(i,c)});m.computeBoundingSphere();groups.push(m);legacy.add(m)
  }
  batches.clear()
 }
+const houseIndex=legacy.children.length
 for(let [id,pts] of O.houses){
  let y=Math.max(...pts.map(p=>ground(...p)))+4+Math.floor(rnd()*3)*3
  let poly=pts.map(([x,z])=>new T.Vector2(x,z)),vs=pts.map(([x,z])=>new V(x,y,z))
@@ -112,6 +115,7 @@ for(let [id,pts] of O.houses){
  }
 }
 flush();publish()
+const houseOnly=legacy.children.slice(houseIndex)
 function tree(p,h){
  // A short painted shadow follows the slope near the trunk.
 
@@ -132,7 +136,7 @@ function sign(s,off,label,color,w=3){
  let c=canvas.getContext('2d');c.fillStyle=color;c.fillRect(0,0,512,144);c.strokeStyle='white';c.lineWidth=5;c.strokeRect(7,7,498,130);c.fillStyle='white';c.font='bold 68px sans-serif';c.textAlign='center';c.fillText(label,256,96,466)
  let map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
  let mesh=new T.Mesh(new T.PlaneGeometry(w,w*.281),new T.MeshBasicMaterial({map,side:T.DoubleSide}))
- mesh.position.copy(pos(s,off,2.9));mesh.lookAt(pos(s-12,off,2.9));scene.add(mesh)
+ mesh.position.copy(pos(s,off,2.9));mesh.lookAt(pos(s-12,off,2.9));legacy.add(mesh)
  item(cyl,pos(s,off,1),.09,4,.09,0x788384)
 }
 for(let s=0;s<L;s+=6){
@@ -200,8 +204,10 @@ part(geoBox,0,1.75,-.194,.14,.048,.012,orange)
 const shadow=new T.Mesh(new T.CircleGeometry(1,20),new T.MeshBasicMaterial({color:0x0b1d25,transparent:true,opacity:.4}))
 shadow.rotation.x=-Math.PI/2;shadow.scale.set(.59,1.2,1);shadow.position.y=.045;bike.add(shadow)
 const fresh=()=>({s:0,min:8*60,rain:false,fuel:83,water:82,food:85,energy:91,real:true,log:[],done:false})
-let state=fresh(),speed=0,side=1.65,cruise=false,autoStop=null,lean=0,keys={},first=false,wet=0,last=0,elapsed=0,notice='',until=0
-const modal=$('modal'),slot='ridepilot.tw4.01',km=s=>(s/1000).toFixed(2)+' km',clock=()=>{
+let state=fresh(),speed=0,side=1.65,cruise=false,autoStop=null,lean=0,keys={},first=true,wet=0,last=0,elapsed=0,notice='',until=0
+const fullSlot='ridepilot.tw4.01',studySlot='ridepilot.tw4.road03'
+let slot=studySlot
+const modal=$('modal'),km=s=>(s/1000).toFixed(2)+' km',clock=()=>{
  let m=Math.floor(state.min);return 'D'+(1+Math.floor(m/1440))+' '+[Math.floor(m/60)%24,m%60].map(v=>String(v).padStart(2,'0')).join(':')
 }
 function message(s,t=3){notice=s;until=elapsed+t}
@@ -209,8 +215,8 @@ function log(s){state.log.unshift(clock()+'　'+km(state.s)+'　'+s);state.log=s
 function save(){
  try{localStorage.setItem(slot,JSON.stringify(state));return true}catch{return false}
 }
-function load(){
- try{let d=JSON.parse(localStorage.getItem(slot));if(d&&Number.isFinite(d.s)&&d.s>=0&&d.s<=L&&Array.isArray(d.log))return d}catch{}
+function load(key=slot){
+ try{let d=JSON.parse(localStorage.getItem(key));if(d&&Number.isFinite(d.s)&&d.s>=0&&d.s<=L&&Array.isArray(d.log))return d}catch{}
 }
 function resetMotion(){speed=0;cruise=false;autoStop=null;side=1.65;keys={};wet=+state.rain}
 function near(){return stops.find(([s])=>Math.abs(state.s-s)<18)}
@@ -250,17 +256,17 @@ function refresh(){
  map(false);profile()
 }
 function menu(){
- show('旅程暫停',`<p>大溪 · 台 4 線南向　${km(state.s)} / ${km(L)}</p>
- <div class="row wrap"><button class="green" id="back">繼續試跑</button><button id="save">存檔</button><button id="restore">讀檔</button><button id="diary">日誌</button><button id="view">切換為${first?'追尾':'第一人稱'}</button><button id="reset">重跑</button></div>
+ show('旅程暫停',`<p>大溪 · ${slot===fullSlot?'全程':'擬真試騎'}　${km(state.s)} / ${km(L)}</p>
+ <div class="row wrap"><button class="green" id="back">繼續試跑</button><button id="save">存檔</button><button id="restore">讀檔</button><button id="diary">日誌</button><button id="view">切換為${first?'追尾':'第一人稱'}</button><button id="studyStart">前往試驗段</button><button id="reset">全程重跑</button></div>
  <div id="result" class="sub"></div>
  <div class="row modes"><button class="${state.real?'green':''}" id="real">寫實環島</button><button class="${state.real?'':'green'}" id="easy">輕鬆觀光</button></div>
- <p>W 加速，S 或空白鍵煞車，A／D 在南向車道內左右移動。彎道有轉向輔助。C 巡航，E 自動前往下一個能煞停的據點，再按可取消。點右上角天氣可切換晴雨。</p>
+ <p>V 切換渲染，H 收合儀表。3.01–3.54 km 提供擬真測試，離開後沿用原版。按「全程」可從瑞安路二段出發，或讀取舊版全程存檔。試騎與全程分開存檔。W 加速，S 或空白鍵煞車，A／D 在南向車道內左右移動。彎道有轉向輔助。C 巡航，E 自動前往下一個能煞停的據點，再按可取消。點天氣按鈕可切換晴雨。</p>
  <p>寫實模式會消耗油量、水分、飽足與體力，數值偏低會減速。營地可過夜。這段短途測試使用加快的時間與消耗率。觀光模式免消耗。</p>
  <p class="hint warn">V1 早期測試 · 未查證機車通行與停車規定，支路不開放。請勿當作導航。存檔只留在目前瀏覽器，停靠會自動覆蓋存檔。</p>
  <button id="credits">資料來源與重建說明</button>`)
- action('back',resume);action('save',()=>{$('result').textContent=save()?'已存入本機 · '+clock():'目前瀏覽器不允許存檔'})
- action('restore',()=>{if(load()){state=load();resetMotion();resume();message('已返回上次存檔')}else $('result').textContent='沒有可用的存檔'})
- action('reset',()=>{show('重新出發？','<p>目前進度將重設，下次停靠會覆蓋舊檔。</p><button id="yes">從瑞安路出發</button> <button id="no">取消</button>');action('yes',()=>{state=fresh();resetMotion();resume()});action('no',menu)})
+ action('studyStart',()=>{startStudy();resume();render()});action('back',resume);action('save',()=>{$('result').textContent=save()?'已存入本機 · '+clock():'目前瀏覽器不允許存檔'})
+ action('restore',()=>{if(load()){state=load();resetMotion();resume();refresh();render();message('已返回上次存檔')}else $('result').textContent='沒有可用的存檔'})
+ action('reset',()=>{show('重新出發？','<p>目前進度將重設，下次停靠會覆蓋舊檔。</p><button id="yes">從瑞安路出發</button> <button id="no">取消</button>');action('yes',()=>{beginFull(fresh())});action('no',menu)})
  action('real',()=>{state.real=true;menu()});action('easy',()=>{state.real=false;menu()})
  action('view',()=>{first=!first;resume()});action('diary',diary)
  action('credits',()=>{show('資料與授權',`<h3>道路和地物</h3><p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>。<a href="https://github.com/joehou45/RidePilot/blob/main/osm.json" target="_blank" rel="noopener">取得本版 OSM 衍生資料</a>。Geofabrik 台灣 2026-12-21 快照。保留南向中心線、沿線支路與 ${O.houses.length} 棟建築輪廓。便利商店及加油站位置採圖資，商品、外觀和服務均為模擬。</p><h3>高程</h3><p>此處使用了內政部地政司 2026 年版<a target="_blank" rel="noopener" href="https://data.gov.tw/dataset/178729">全臺灣20公尺網格數值地形模型DTM資料</a>，此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。<a target="_blank" rel="noopener" href="https://data.gov.tw/license">政府資料開放授權條款第1版</a>。桃園 12 幅 DEM，原始資料為 2021 年，經裁切、內插、平滑與橋段修正。下載欄有 DSM 標記，尚未獨立確認裸地分類。</p><p>車道寬度、植栽、營地、停靠區、天氣與建物高度均為模擬。無即時交通功能。Three.js r160 · MIT。</p><button id="return">返回</button>`);action('return',menu)})
@@ -304,7 +310,8 @@ function map(full){
  function line(pts,color,size){c.beginPath();for(let [x,z] of pts)c.lineTo(x,z);c.lineWidth=size/scale;c.strokeStyle=color;c.lineJoin='round';c.stroke()}
  if(!full){
  for(let [id,t,pts] of O.roads)line(pts,'#fffdf7',t==='primary'?4:2)
- for(let [id,pts] of O.houses){line(pts,'#c3cfbb',1);c.fillStyle='#c3cfbb';c.fill()}
+ const houseIndex=legacy.children.length
+for(let [id,pts] of O.houses){line(pts,'#c3cfbb',1);c.fillStyle='#c3cfbb';c.fill()}
  }
  line(O.path,'white',8);line(O.path,'#287568',4)
  for(let [s,label] of stops){let q=road(s);c.fillStyle='#f38547';c.beginPath();c.arc(q.x,q.z,3/scale,0,7);c.fill()
@@ -329,6 +336,8 @@ onkeydown=e=>{
  let k=key(e.key)
  if('wasdec'.includes(k)||k==='escape')e.preventDefault()
  if(e.repeat)return
+ if(k==="v"){flip();return}
+ if(k==="h"){hideDisplay();return}
  keys[k]=true
  if(k==='c')cruiseToggle();if(k==='e')dock();if(k==='escape')menu()
 }
@@ -362,6 +371,7 @@ function simulate(dt){
  }
  lean=mix(lean,steer*.13+clamp(direction(state.s).cross(direction(state.s+10)).y*speed*.13,-.25,.25),1-Math.exp(-dt*6))
 }
+
 function render(){
  let s=state.s,d=direction(s),p=pos(s,side,.04),yaw=Math.atan2(d.x,d.z),slope=Math.atan((road(s+2).y-road(s-2).y)/4)
  bike.position.copy(p);bike.rotation.set(-slope,yaw,0,'YXZ');body.rotation.z=lean;bike.visible=!first
@@ -380,13 +390,13 @@ function render(){
  $('rain').style.opacity=storm?1:0
  if(storm){
  let c=$('rain').getContext('2d');c.clearRect(0,0,innerWidth,innerHeight);c.beginPath()
- for(let i=0;i<240;i++){let y=(elapsed*670+i*137)%innerHeight,x=(i*431-y*.12)%innerWidth;c.moveTo(x,y);c.lineTo(x-2,y+14)}
- c.strokeStyle='#e9faff80';c.stroke()
+ for(let i=0;i<240;i++){let f=Math.sin(i*561.19)*.5+.5,y=(elapsed*(430+f*310)+i*i*73.1)%innerHeight,x=((Math.sin(45.66*i)*483.33+512)*innerWidth-y*.12)%innerWidth;c.moveTo(x,y);c.lineTo(x-1-f*1.4,y+5+f*10)}
+ c.strokeStyle='#e9faff53';c.stroke()
  }
  for(let m of groups)m.visible=m.boundingSphere.distanceToPoint(p)<(storm?250:590)
- renderer.render(scene,camera)
+ studyRender(s,day,storm);renderer.render(scene,camera)
 }
-onresize=()=>{
+function resizeGame(){
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
  renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<800?1.35:1.6));renderer.setSize(innerWidth,innerHeight,false)
  for(let id of ['map','plot','rain'])resizeCanvas($(id))
@@ -398,10 +408,8 @@ function animate(t){
  if(!modal.open){
  for(let i=0;i<4&&!modal.open;i++)simulate(dt/4)
  let frame=[state.s,state.min,first,keys.s,side,state.rain].join()
- if(state.rain||frame!==previousFrame){render();previousFrame=frame}
+ if(state.rain||frame!==previousFrame||(!state.rain&&wet>0)){render();previousFrame=frame}
  if(t-tick>100){refresh();tick=t}
  }
  requestAnimationFrame(animate)
 }
-onresize();requestAnimationFrame(animate)
-if(load())message('旅程選單可讀取上次存檔',4)
