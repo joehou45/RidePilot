@@ -1,0 +1,10 @@
+.transfer/
+__pycache__/
+*.osm.pbf
+*.zip
+*.png
+data.js
+local.json
+RidePilot.html
+.DS_Store
+.venv/

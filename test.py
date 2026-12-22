@@ -1,0 +1,49 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=__import__('os').environ.get('CHROME',str(Path('browsers/chromium').absolute())),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+ p=b.new_page(viewport={'width':1280,'height':760})
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.on('console',lambda m:print(m.text[:500]) if m.type=='error' else None)
+ p.add_init_script('window.requestAnimationFrame=f=>{if(f.name!=="animate")return setTimeout(()=>f(performance.now()),16)}')
+ p.goto(Path('RidePilot.html').absolute().as_uri())
+ print(errors,p.locator('#tip').text_content(),flush=True)
+ p.screenshot(path='v2-start.png')
+ p.set_viewport_size({'width':390,'height':844})
+ p.screenshot(path='v2-phone.png')
+ p.set_default_timeout(25000)
+ p.click('#cruise')
+ p.evaluate('simulate(.02)')
+ p.keyboard.press('e')
+ p.evaluate('()=>{for(let i=0;i<5000&&!modal.open;i++)simulate(.02)}')
+ assert p.locator('#title').text_content()=='便利商店'
+ p.click('#drink');p.click('#go');p.click('#weather');p.click('#cruise');p.click('#stop')
+ p.evaluate('()=>{for(let i=0;i<5000&&!modal.open;i++)simulate(.02)}')
+ p.click('#fuel');p.click('#go');p.click('#pause');p.click('#restore')
+ assert p.evaluate('state.s===441&&state.rain&&state.fuel===100')
+ p.evaluate('()=>{state.s=2830;state.rain=false;refresh();render()}')
+ p.set_viewport_size({'width':1280,'height':760})
+ p.screenshot(path='v2-road.png')
+ p.click('#stop')
+ p.evaluate('()=>{for(let i=0;i<9000&&!modal.open;i++)simulate(.02)}')
+ p.click('#sleep');p.click('#sleep');p.click('#go')
+ print(p.evaluate('clock()'))
+ p.evaluate('()=>{cruise=true;for(let i=0;i<16000&&!modal.open;i++)simulate(.02)}')
+ assert p.evaluate('state.done')
+ assert p.evaluate("""()=>{
+ let lengths=[]
+ for(let rain of [false,true]){
+ state=fresh();state.rain=rain;resetMotion();keys.s=true;speed=11
+ while(speed>0)simulate(.02)
+ lengths.push(state.s)
+ }
+ return lengths[1]>lengths[0]
+ }""")
+ assert p.evaluate("""()=>{
+ state=fresh();resetMotion();state.real=false;cruise=true
+ for(let i=0;i<32000&&!state.done;i++)simulate(.02)
+ return state.done&&state.fuel===83&&state.water===82
+ }""")
+ assert not errors,errors;print('ok',errors)
+ b.close()
