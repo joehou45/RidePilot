@@ -73,17 +73,20 @@ function drawMap(mini=false){
   for(let [,pts] of city.houses)if(!outside(...xy(...pts[0]),130)){trace(pts);c.fill()}
  }
  let roads=mini?[...nearEdges(x,z,270)]:links
- let paths=Array.from({length:5},()=>new Path2D())
+ let paths=Array.from({length:5},()=>new Map())
  for(let e of roads){
   let [u,v]=xy(e.x,e.z)
   if(outside(u,v,e.len*k+10))continue
-  paths[e.size].moveTo(e.x,e.z);paths[e.size].lineTo(...P[e.b].slice(0,2))
+  let m=e.section.m,group=paths[e.size]
+  if(!group.has(m))group.set(m,new Path2D())
+  let path=group.get(m)
+  path.moveTo(e.x,e.z);path.lineTo(...P[e.b].slice(0,2))
  }
- for(let pass of [0,1])for(let i=1;i<=4;i++){
-  let width=Math.max([0,.65,1,2,2.8][i],k*[0,4,6,9,12][i])
+ for(let pass of [0,1])for(let i=1;i<=4;i++)for(let [m,path] of paths[i]){
+  let width=Math.max([0,.65,1,2,2.8][i],k*m)
   c.lineWidth=(width+(pass?0:k<.07?.55:1.3))/k
   c.strokeStyle=pass?(i>2?'#ffe2a1':'#fffef8'):(i>2?'#d5ad6a':'#c3c9bd')
-  c.stroke(paths[i])
+  c.stroke(path)
  }
  c.strokeStyle='#237664';c.lineWidth=1.65/k;c.setLineDash([6/k,3/k]);c.stroke(outline);c.setLineDash([])
  if(target){

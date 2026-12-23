@@ -15,6 +15,36 @@ with sync_playwright() as pw:
     if url.startswith('https:'):
         assert res.ok and res.body()==source.read_bytes()
     p.locator('#enter').tap()
+    widths=p.evaluate("""()=>{
+      let ways=new Set(),project=0,tagged=0,pairs=0,joins=0
+      for(let e of links){
+        let s=e.section,t=widthData.tags[e.way]
+        if(!(e.width>0)||s.m!==2*e.width||lane(e)<0||lane(e)>=e.width||
+           (e.rev&&e.rev.section!==s)||widthReason(e).includes('undefined')||
+           !widthLabel(e).startsWith('估寬'))throw Error('Invalid road width '+e.way)
+        if(t.lanes){
+          if(s.source!=='lanes'||s.lanes!==+t.lanes||s.m!==+t.lanes*widthData.stats.lane.m)throw Error('Tagged lanes')
+          tagged++
+        }
+        if(s.source==='project'){
+          if(s.m!==18||s.divider!==3||s.lanes!==4||e.one||t.ref!=='167')throw Error('Project')
+          project++
+        }
+        if(s.source==='paired'){
+          if(!e.one||s.m>s.spacing)throw Error('Paired')
+          pairs++
+        }
+        ways.add(e.way)
+        for(let r of options(e)){
+          const [x,z]=riderPoint(e,e.len,null,r),[u,v]=riderPoint(r,0,e,null)
+          if(Math.hypot(x-u,z-v)>.001)throw Error('Lane jump '+e.way)
+          joins++
+        }
+      }
+      return [ways.size,tagged,project,pairs,joins]
+    }""")
+    print('widths',widths)
+    assert widths[:4]==[1145,105,31,377]
     report=p.evaluate("""()=>{
       let metres=0,covered=0,miss=0,reverse=0,clipping=0,worst=0,points=0
       for(let e of links){
@@ -24,6 +54,9 @@ with sync_playwright() as pw:
           if(!s.xyz.every(Number.isFinite)||!s.section.every(Number.isFinite)||s.section.length!==s.xyz.length)
             throw Error('Invalid geometry '+e.way)
         }
+        if(Math.abs(Math.hypot(base.xyz[0]-base.xyz[3],base.xyz[2]-base.xyz[5])-e.section.m)>.001)
+          throw Error('Rendered width '+e.way)
+        if(e.section.lanes===1&&mark.xyz.length)throw Error('Narrow road markings')
         if(!base.xyz.length||!shoulder.xyz.length)throw Error('No pavement '+e.way)
         for(let d=0;d<e.len;d+=2){
           let [x,z]=point(e,d)
@@ -48,7 +81,8 @@ with sync_playwright() as pw:
     assert not report['miss'] and not report['reverse']
     samples=p.evaluate("""()=>{
       const samples=[spawn,links.find(e=>e.size===1&&e.len>55),links.find(e=>e.z>7600&&e.size===2&&e.len>125),
-        links.find(e=>e.size===4&&e.len>30),links.find(e=>e.one&&e.len>75)]
+        links.find(e=>e.size===4&&e.len>30),links.find(e=>e.one&&e.len>75),
+        links.find(e=>e.way===563015884),links.find(e=>e.section.source==="project")]
       let count=0
       for(let low of [false,true])for(let edge of samples){
         reduced=low;lastX=Infinity;current=edge;offset=2;yaw=edge.angle
@@ -66,6 +100,6 @@ with sync_playwright() as pw:
       return count
     }""")
     print('WebKit render samples',samples)
-    assert samples==20 and not errors,errors
+    assert samples==28 and not errors,errors
     assert not report['clipping'],report
     b.close()

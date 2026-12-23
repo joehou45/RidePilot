@@ -47,6 +47,11 @@ small,.sub{font-weight:500;color:#566d63;font-size:13px}
 #credit a{text-decoration:none}
 #cancel{font-size:13px;min-height:34px;padding:7px}
 #loc{position:absolute;left:var(--x);top:var(--top);border-radius:17px;padding:12px 16px;max-width:57vw}
+#loc{display:block;text-align:left;white-space:normal;min-width:0}
+#loc span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#where{font-size:12px;color:var(--green);font-weight:700}
+#widthDialog .sub{line-height:1.6}
+#widthClose{width:100%}
 #loc b{font-size:20px}#loc .sub{margin-top:3px;font-variant-numeric:tabular-nums}
 #radar{position:absolute;top:var(--top);right:var(--r);padding:0;overflow:hidden;flex-direction:column;gap:0;font-size:13px}
 #radar span{padding:7px}#mini{width:165px;height:132px}
@@ -104,7 +109,7 @@ button:disabled{opacity:.48}
 <body>
 <div id="ride" hidden>
  <canvas id="scene"></canvas><div id="rain"></div>
- <div id="loc" class="solid"><small id="where"></small><div><b id="street"></b></div><div id="meter" class="sub"></div></div>
+ <button id="loc" class="solid" title="停車查看路寬依據" aria-haspopup="dialog"><span id="where"></span><span><b id="street"></b></span><span id="meter" class="sub"></span></button>
  <button id="radar" class="solid"><canvas id="mini"></canvas><span>全市地圖 ⤢</span></button>
  <div id="options" class="bar"><button class="solid" id="rainBtn">下雨</button><button class="solid" id="flip">迴轉</button><button class="solid" id="bars">車把</button></div>
  <button class="solid" id="near" hidden></button><div id="console">
@@ -130,12 +135,21 @@ button:disabled{opacity:.48}
  </section>
 </div>
 <div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · 內政部地政司 2026 · 通行待核</div>
+<dialog id="widthDialog" aria-labelledby="widthName">
+<small>朴子市　／　路寬依據</small>
+<h2 id="widthName"></h2>
+<p id="widthReason"></p>
+<p class="sub">單行道只計目前這一側。標線與車道位置為模擬，路寬未經現勘，請勿用於實際通行判斷。</p>
+<p class="sub"><a id="widthWay" target="_blank" rel="noopener"></a>　<a id="projectSource" target="_blank" rel="noopener">工程斷面</a>　<a href="widths.json" download>下載路寬資料</a></p>
+<button class="primary" id="widthClose">回到騎乘</button>
+</dialog>
 <dialog id="info">
 <h2>探索朴子市</h2>
 <p>拖曳地圖、雙指或滾輪縮放。藍色箭頭代表車輛，點地圖或搜尋可選目的地。定位會回到遊戲車輛。灰色細虛線只作地圖參考。</p>
 <p><b>手動前進</b>　點下一個路口的箭頭預選道路。遇到岔路未選方向會停車。雙向路段可按迴轉。鍵盤 W 前進，A／D 選左右，↑ 選直行，空白鍵煞停。</p>
 <p><b>巡航</b>　有目的地時沿規劃路線轉彎，抵達附近停車。未指定時自動探索。點方向可接手。C 巡航，M 展開地圖。位置和里程會保存在同一瀏覽器。</p>
-<p class="sub">來源為 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>，<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>。<a href="streets.json" download>下載路網與圖徵</a>。此處使用了內政部地政司 2026 年版<a href="https://data.gov.tw/dataset/178729">全臺灣 20 公尺網格數值地形模型 DTM 資料</a>，此開放資料依<a href="https://data.gov.tw/license">政府資料開放授權條款第 1 版</a>進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。</p>
+<p class="sub">來源為 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>，<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>。<a href="streets.json" download>下載路網與圖徵</a>、<a href="widths.json" download>路寬資料</a>。此處使用了內政部地政司 2026 年版<a href="https://data.gov.tw/dataset/178729">全臺灣 20 公尺網格數值地形模型 DTM 資料</a>，此開放資料依<a href="https://data.gov.tw/license">政府資料開放授權條款第 1 版</a>進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。</p>
+<p><b>路寬</b>　騎乘時點左上路名卡即可停車查看該段資料。缺少登錄寬度時，採工程斷面、車道數、平行道路間距或台灣同類道路統計推估。</p>
 <p class="sub">店名與位置依 OSM 2026-12-21 快照，可能缺漏或變更，無即時營業資訊。地圖採 OSM 市界和道路。全路網使用同一套模擬柏油、路肩、標線磨損與乾濕光影。立式店牌為就近路側的模擬標記。地景、立面、標線、樹木、車流與天氣為模擬。單行與通行限制依圖資初篩，路況和交通規則未逐一現勘，請勿用於實際導航。</p>
 <div class="actions"><button id="reset">回山通路起點</button><button class="primary" id="close">關閉</button></div>
 </dialog>

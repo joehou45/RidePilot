@@ -18,7 +18,7 @@ function resize(){
 function hud(){
  let j=nextPlan(),[x,z]=here()
  $('street').textContent=nameOf(current)
- $('where').textContent='朴子市　·　往'+heading(yaw)
+ $('where').textContent='往'+heading(yaw)+'　·　'+widthLabel(current)+'  ⓘ'
  $('meter').textContent=Math.round(speed*3.6)+' km/h　'+km.toFixed(2)+' km　海拔 '+Math.round(height(x,z))+' m'
  $('tip').textContent=message||((target&&!j.choice)?'即將抵達':fmt(j.d)+' 後'+(mode==='auto'?'自動轉向':' · 預選方向'))
  $('status').textContent=target?target.label+' '+fmt(remaining()):mode==='auto'?'自由巡航':mode==='manual'?'手動騎乘':'已停車'
@@ -48,8 +48,36 @@ function hud(){
 }
 function reverse(){
  if(!current.rev)return
- stop();cancelPlan();offset=current.len-offset;current=current.rev;yaw=current.angle;saveTrip();hud()
+ stop();cancelPlan();offset=current.len-offset;incoming=null;current=current.rev;yaw=current.angle;saveTrip();hud()
 }
+function widthLabel(e){
+ let {m,source}=e.section
+ return (source==='width'||source==='width:carriageway'?'登錄寬 ':'估寬 ')+m+' m'
+}
+function widthReason(e){
+ const {m,lanes,source,spacing}=e.section,{stats}=widthData
+ const classes={arterial:'幹道',residential:'住宅道路',alley:'巷弄',service:'服務道路',living_street:'生活街道',unclassified:'一般道路'}
+ const [kind,direction]=source.split('/')
+ let unit=stats.lane.m,unitText='每車道估計 '+unit+' m，取自台灣 OSM 同時登錄寬度和車道數的樣本。'
+ if(source==='project')return '比對縣道 167 線朴子段拓寬工程，推定此段採用計畫總寬 24 m 的斷面。模擬雙向各 2 車道，加上中央分隔帶 3 m，合計 '+m+' m，餘幅不算入車道。'+unitText
+ if(source==='paired')return 'OSM 對向道路中心線相距約 '+spacing+' m。依朴子有車道數的分向幹道估計，取間距的 '+(stats.paired.ratio*100).toFixed(1)+'%，上限為台灣同類樣本中位數 '+stats['arterial/one'].m+' m。'
+ if(source==='local')return '依朴子已登錄車道數的分向幹道，推估此側有 '+lanes+' 車道。'+unitText
+ if(source==='connector')return '此單向連接道缺少寬度與車道數，模擬單一車道。'+unitText
+ if(source==='lanes')return 'OSM 在這段'+(e.one?'單向道路':'雙向道路')+'登錄共 '+lanes+' 車道。'+unitText
+ if(['width','width:carriageway','est_width'].includes(source))return '使用此段 OSM 的 '+source+' 欄位。'
+ return '這段沒有登錄寬度或車道數。依台灣 OSM '+(direction==='one'?'單向':direction==='both'?'雙向':'')+classes[kind]+'的寬度中位數推估，共 '+stats[source].ways+' 筆、'+stats[source].groups+' 組樣本。'
+}
+$('loc').onclick=()=>{
+ stop();hud()
+ $('widthName').textContent=nameOf(current)+' · '+widthLabel(current)
+ $('widthReason').textContent=widthReason(current)
+ $('widthWay').href='https://www.openstreetmap.org/way/'+current.way
+ $('widthWay').textContent='OSM '+current.way
+ $('projectSource').hidden=current.section.source!=='project'
+ $('projectSource').href=widthData.project.url
+ $('widthDialog').showModal()
+}
+$('widthClose').onclick=()=>$('widthDialog').close()
 $('flip').onclick=reverse
 $('enter').onclick=()=>showRide(false)
 $('start').onclick=()=>showRide(true)
@@ -66,7 +94,7 @@ $('help').onclick=()=>$('info').showModal()
 $('close').onclick=()=>$('info').close()
 $('reset').onclick=()=>{resetTrip();$('info').close();refreshMap();focusOn(...here(),.86)}
 window.onkeydown=e=>{
- if(e.target.tagName==='INPUT'||$('info').open||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
+ if(e.target.tagName==='INPUT'||$('info').open||$('widthDialog').open||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
  let key=e.key.toLowerCase()
  if(key==='m'){ride?openMap():showRide(false);return}
  if(!ride)return

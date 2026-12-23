@@ -228,6 +228,7 @@ function visibleStreet(e,road,paint,bank){
   let u=shape(left,a),v=shape(right,a),q=shape(right,b),r=shape(left,b)
   mat.section.push(...u,...v,...q,...u,...q,...r)
  }
+ const {lanes,divider}=e.section,mid=divider/2
  const start=out[e.a].length>2?5:0,end=l-(out[e.b].length>2?5:0)
  for(let d=0;d<l;d+=4){
   let t=Math.min(l,d+4)
@@ -236,13 +237,20 @@ function visibleStreet(e,road,paint,bank){
    strip(d,t,k*w,k*(w+.46),u=>-Math.max(0,Math.abs(u)-w)*.12,0,bank)
    strip(d,t,k*(w+.46),k*(w+1.8),u=>-.055-Math.max(0,Math.abs(u)-w-.46)*1.16,0,bank)
   }
-  if(e.size===1)continue
+  if(lanes===1)continue
   let a=Math.max(d,start),b=Math.min(t,end)
   if(a>=b)continue
   if(!e.one){
-   if(e.size>=3)for(let k of [-1,1])strip(a,b,k*.039,k*.146,.024,0xf2bf47)
+   // A flush representation of the divider, open through intersections.
+   if(mid)strip(a,b,-mid,mid,.018,0x777d64)
+   if(e.size>=3||mid)for(let k of [-1,1])strip(a,b,k*(mid+.039),k*(mid+.146),.024,0xf2bf47)
    else strip(a,b,-.063,.063,.024,0xf1c34b)
-  }else if(d%12===0)strip(a,b,-.057,.057,.024,0xe5e3da)
+  }
+  if(d%12===0){
+   let dash=t=>strip(a,b,t-.057,t+.057,.024,0xe5e3da)
+   if(e.one){for(let j=1;j<lanes;j++)dash(-w+2*w*j/lanes)}
+   else for(let j=1;j<lanes/2;j++)for(let k of [-1,1])dash(k*(mid+(w-mid)*2*j/lanes))
+  }
   for(let k of [-1,1])strip(a,b,k*(w-.36),k*(w-.23),.026,0xe7e5dc)
  }
  // Matching endpoint caps keep the same asphalt beneath unmarked junctions.
@@ -254,9 +262,9 @@ function visibleStreet(e,road,paint,bank){
    road.section.push(0,w,0,0,w,0,0,w,0)
   }
  }
- if(l>22&&out[e.b].length>2&&e.size>=2){
-  for(let a=-w+.6;a<w-.8;a+=.92)strip(l-9,l-6.3,a,a+.46,.036,0xe0ded7)
-  strip(l-10.9,l-10.62,e.one?-w+.45:.21,w-.4,.032,0xebe7dc)
+ if(l>22&&out[e.b].length>2&&e.size>=2&&lanes>1){
+  for(let a=-w+.6;a<w-.8;a+=.92)if(!mid||a+.46< -mid||a>mid)strip(l-9,l-6.3,a,a+.46,.036,0xe0ded7)
+  strip(l-10.9,l-10.62,e.one?-w+.45:mid+.21,w-.4,.032,0xebe7dc)
  }
 }
 function lineSpan(lines,a,b,sag){

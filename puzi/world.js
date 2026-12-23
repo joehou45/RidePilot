@@ -223,16 +223,39 @@ function rebuild(x,z){
  batch(geoBox,boxMaterial,boxes,true)
  trees.forEach((list,i)=>batch(treePlane,flora[i],list,true))
 }
-function lane(e){return e.one?.38:Math.min(1.8,e.width*.43)}
+function lane(e){
+ const {m,lanes,divider}=e.section
+ if(lanes===1)return e.one?0:m*.12
+ return (m-(m-divider)/lanes)/2
+}
+// Meet at a shared offset when widths change. Blend to the centre for sharp turns.
+function riderPoint(e,d,prev,next){
+ let side=lane(e),[x,z]=point(e,d,side)
+ function join(other,gap,node){
+  if(!other||gap>=12||other.a!==node&&other.b!==node)return
+  let dot=e.dx*other.dx+e.dz*other.dz
+  let scale=Math.min(side,lane(other))*clamp((dot-.58)/.39,0,1)/2
+  let weight=1-gap/Math.min(12,e.len/2)
+  if(weight>0){
+   x+=weight*(side*e.dz-scale*(e.dz+other.dz))
+   z+=weight*(scale*(e.dx+other.dx)-side*e.dx)
+  }
+ }
+ join(prev,d,e.a);join(next,e.len-d,e.b)
+ return [x,z]
+}
+function trafficRoad(e){
+ return e.size>=2&&(e.one||e.section.lanes>1)&&(e.section.m-e.section.divider)/e.section.lanes>=2.6
+}
 function traffic(x,z,dt){
  for(let c of vehicles){
   if(c.node.visible&&Math.hypot(c.node.position.x-x,c.node.position.z-z)<3.4){
    c.edge=null;c.node.visible=false
   }
   if(!c.edge||Math.hypot(c.node.position.x-x,c.node.position.z-z)>190){
-   let roads=[...nearEdges(x,z,115)].filter(e=>e.size>=2&&e.len>19)
+   let roads=[...nearEdges(x,z,115)].filter(e=>trafficRoad(e)&&e.len>19)
    c.node.visible=false;if(!roads.length)continue
-   let e=c.i===0&&!c.initial&&current.len-offset>55?current:roads[Math.floor(rand()*roads.length)]
+   let e=c.i===0&&!c.initial&&trafficRoad(current)&&current.len-offset>55?current:roads[Math.floor(rand()*roads.length)]
    if(e===current&&!c.initial){c.s=offset+35;c.edge=e;c.initial=true;continue}
    if(e.rev&&rand()<.5)e=e.rev
    let d=e.len*rand(),[a,b]=point(e,d)
@@ -241,7 +264,7 @@ function traffic(x,z,dt){
   }
   let e=c.edge,step=dt*(c.scooter?6:7.5)
   if(c.s+step>=e.len){
-   let opts=options(e).filter(r=>r.size>=2)
+   let opts=options(e).filter(trafficRoad)
    if(!opts.length){c.edge=null;c.node.visible=false;continue}
    c.edge=e=opts.sort((a,b)=>Math.abs(turn(e,a))-Math.abs(turn(e,b)))[0];c.s=0
   }
@@ -267,8 +290,7 @@ function renderCity(dt){
  let change=delta(yaw,angle)
  yaw+=change*(1-Math.exp(-dt*8))
  lean=mix(lean,clamp(change*.18,-.083,.083),Math.min(1,dt*7))
- let side=lane(current)*clamp(Math.min(out[current.a].length>2?offset:10,out[current.b].length>2?current.len-offset:10)/7,.05,1)
- let [u,v]=point(current,offset,side),a=Math.cos(yaw),b=Math.sin(yaw),h=streetLevel(current,offset)
+ let [u,v]=riderPoint(current,offset,incoming,future),a=Math.cos(yaw),b=Math.sin(yaw),h=streetLevel(current,offset)
  rebuild(u,v);traffic(u,v,dt)
  camera.position.set(u,h+1.39,v)
  let pitch=clamp((height(u+a*5,v+b*5)-height(u-a*5,v-b*5))/10,-.09,.09)-.068

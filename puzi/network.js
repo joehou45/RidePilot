@@ -27,7 +27,8 @@ function nearEdges(x,z,r){
 }
 function edge(a,b,size,one,name,way){
  const [x,z]=P[a], [X,Z]=P[b],len=Math.hypot(X-x,Z-z)
- let e={a,b,x,z,len,size,one,name,way,angle:Math.atan2(Z-z,X-x),dx:(X-x)/len,dz:(Z-z)/len,width:[0,2.1,3.25,4.65,5.8][size]}
+ const section=widthData.profiles[way]
+ let e={a,b,x,z,len,size,one,name,way,section,angle:Math.atan2(Z-z,X-x),dx:(X-x)/len,dz:(Z-z)/len,width:section.m/2}
  out[a].push(e);return e
 }
 for(let [a,b,size,one,n,id] of city.roads){
@@ -49,7 +50,7 @@ function closest(x,z,list=links){
  return best
 }
 const spawn=links.find(e=>e.name==='山通路' && P[e.a][2]===2312791587 && P[e.b][2]===2312791580)
-let current=spawn, offset=30,km=0,speed=0,mode='pause',target=null,route=[],planned=null,ride=false
+let incoming=null,current=spawn, offset=30,km=0,speed=0,mode='pause',target=null,route=[],planned=null,ride=false
 let message='',yaw=current.angle,lean=0,state={rain:false},first=true,visited=new Map()
 const savedKey='ridepilot.puzi.01'
 function saveTrip(){
@@ -64,7 +65,7 @@ function restoreTrip(){
 }
 restoreTrip()
 function resetTrip(){
- stop();current=spawn;offset=30;km=0;yaw=current.angle;visited.clear();cancelPlan();saveTrip()
+ stop();incoming=null;current=spawn;offset=30;km=0;yaw=current.angle;visited.clear();cancelPlan();saveTrip()
 }
 function planTo(hit,label){
  // Dijkstra on directed OSM node IDs. Finish at the projection, not an arbitrary nearby junction.
@@ -165,7 +166,7 @@ function advance(dt){
   if(!next){offset=current.len;stop('請選擇路口方向');return}
   if(planned?.node===current.b)planned=null
   visited.set(next,(visited.get(next)||0)+1)
-  current=next;offset=0;deltaS=Math.max(0,deltaS-left)
+  incoming=current;current=next;offset=0;deltaS=Math.max(0,deltaS-left)
  }
  offset+=deltaS
  if(target&&remaining()<.02){
