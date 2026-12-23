@@ -48,6 +48,15 @@ def box(x, y, z, c, s, r=.01):
     return (np.sqrt(sum(np.maximum(p, 0) ** 2 for p in q)) + np.minimum(np.maximum(np.maximum(q[0], q[1]), q[2]), 0)) - r
 
 
+def stalk(x, y, z, a, b, wide=.034, thick=.013):
+    """Flattened arm from a to b. Both ends are buried so the mirror is carried by the door."""
+    p = [g - m for g, m in zip((x, y, z), a)]
+    d = [n - m for n, m in zip(b, a)]
+    t = np.clip(sum(q * e for q, e in zip(p, d)) / sum(e * e for e in d), 0, 1)
+    q = [g - t * e for g, e in zip(p, d)]
+    return (np.sqrt((q[0] ** 2 + q[1] ** 2) / thick ** 2 + (q[2] / wide) ** 2) - 1) * thick
+
+
 def bump(t):
     return np.exp(-t * t)
 
@@ -221,10 +230,10 @@ def gt():
 
     def trim(x, y, z):
         yield np.maximum(box(x, y, z, (0, .115, 2.02), (.86, .012, .36), .01), z - 2.40 + .22 * (x / .86) ** 2.5)
-        yield rail(x, y, z, .915, .135, -.92, .92, .05, .018)
+        yield rail(x, y, z, .855, .135, -.92, .92, .11, .018)
         for i in range(4):
             yield box(x, y, z, (.09 + i * .16, .275, -2.00), (.005, .055, .14), .004)
-        yield box(x, y, z, (.995, .985, .62), (.09, .012, .02), .006)
+        yield stalk(x, y, z, (.72, .84, .60), (.97, .985, .63))
         for i in range(5):
             yield box(x, y, z, (0, .20 + i * .052, 2.10), (.55, .006, .06), .003)
 
@@ -269,7 +278,7 @@ def hyper():
 
     def trim(x, y, z):
         yield np.maximum(box(x, y, z, (0, .085, 1.98), (.94, .011, .42), .01), z - 2.44 + .25 * (x / .9) ** 2.5)
-        yield rail(x, y, z, .955, .105, -.95, .90, .06, .016)
+        yield rail(x, y, z, .845, .105, -.95, .90, .17, .016)
         for i in range(5):
             yield box(x, y, z, (.08 + i * .155, .265, -1.98), (.005, .085, .17), .004)
         # Swan-neck wing.
@@ -282,7 +291,7 @@ def hyper():
 
     def extra(x, y, z):
         yield 'paint', box(x, y - .1 * (x - 1), z - .3 * (x - 1), (1.02, .90, .78), (.075, .038, .05), .03)
-        yield 'trim', box(x, y + .35 * (.94 - x), z, (.93, .855, .77), (.08, .010, .022), .008)
+        yield 'trim', stalk(x, y, z, (.72, .70, .74), (.98, .888, .765))
         yield 'chrome', np.maximum(np.maximum(np.hypot(x - .115, y - .585) - .068, -(np.hypot(x - .115, y - .585) - .056)), np.abs(z + 2.14) - .08)
         scoop = np.maximum(smax(np.abs(x) - .15, np.abs(y - 1.06 + .05 * (z + .4)) - .055, .04), np.abs(z + .72) - .42)
         yield 'paint', np.maximum(scoop, -np.maximum(np.maximum(np.abs(x) - .125, np.abs(y - 1.055) - .032), -.75 - z))
@@ -318,7 +327,7 @@ def rally():
 
     def trim(x, y, z):
         yield np.maximum(box(x, y, z, (0, .125, 1.86), (.88, .013, .34), .01), z - 2.18 + .16 * (x / .86) ** 2.5)
-        yield rail(x, y, z, .935, .15, -.85, .85, .05, .022)
+        yield rail(x, y, z, .875, .15, -.85, .85, .11, .022)
         for i in range(4):
             yield box(x, y, z, (.10 + i * .155, .29, -1.75), (.005, .055, .13), .004)
         yield np.maximum(np.maximum(np.abs(y - 1.42 - .10 * (-z - 1.7) - .04 * bump(x / .4)) - .013, np.abs(z + 1.72) - .17), x - .72)
@@ -326,6 +335,7 @@ def rally():
         yield np.maximum(np.abs(x - .34) - .012, poly(z, y, [(-1.36, 1.27), (-1.62, 1.18), (-1.86, 1.43), (-1.62, 1.43)]))
         for i in range(5):
             yield box(x, y, z, (0, .22 + i * .06, 1.90), (.50, .007, .05), .003)
+        yield stalk(x, y, z, (.72, .90, .58), (.97, 1.035, .61), .040, .016)
         # Roof vent and mud flaps.
         yield box(x, y + .08 * (z - .05), z, (0, 1.415, .02), (.17, .032, .16), .02)
 
