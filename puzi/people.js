@@ -78,6 +78,7 @@ function traffic(x,z,dt){
  movingPeople(x,z,dt)
  let roads=null
  for(let c of vehicles){
+  if(dw.active&&c.i>=dw.density){c.node.visible=false;c.edge=null;continue}
   if(!c.edge||Math.hypot(c.node.position.x-x,c.node.position.z-z)>145){
    roads??=[...nearEdges(x,z,115)].filter(e=>trafficRoad(e)&&e.len>19&&Math.hypot(...relative(e,x,z))<105)
    c.node.visible=false;c.edge=null
@@ -108,7 +109,8 @@ function traffic(x,z,dt){
   }
   // A walker on the sidewalk must not stop both directions of traffic.
   // Keep a vehicle on its original edge until there is room to enter the next one.
-  let clear=separated(dx,dz,c.scooter?2.4:3.55,c.scooter?1.04:1.55)&&
+  let size=dw.active&&Fleet.specs[dw.kind]
+  let clear=(dw.active&&dw.lift>1.9||separated(dx,dz,(c.scooter?1.3:2.45)+(size?size.l:1.1),(c.scooter?.49:1)+(size?size.w:.55)))&&
    walkers.every(p=>!p.e||separated(a-p.x,b-p.z,3.2,c.scooter?1.06:1.56))&&
    vehicles.every(v=>{
     if(v===c||!v.node.visible)return true

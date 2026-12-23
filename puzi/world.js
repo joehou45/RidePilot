@@ -287,7 +287,7 @@ function renderCity(dt){
   let t=m.userData.angle
   m.rotation.y=t+((u-m.position.x)*Math.sin(t)+(v-m.position.z)*Math.cos(t)<0?Math.PI:0)
  }
- drawCockpit()
+ if(dw.active){cockpit.visible=false;renderDrift(u,v,h,dt)}else drawCockpit()
  if(cockpit.visible){cockpit.visible=Math.abs(head)<.75;cockpit.position.x=-Math.sin(head)}
  reflectionPass(u,v,h,dt);renderer.render(scene,camera)
 }

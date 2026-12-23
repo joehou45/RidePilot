@@ -1,0 +1,24 @@
+ <section id="driftHUD" hidden>
+  <div id="dwBar">
+   <button id="dwSettings">☰ 換車</button><button id="dwCam">追車 ↻</button><button id="dwRecover">回正</button>
+  </div>
+  <div id="dwDash"><small id="dwNote"></small>
+   <div id="dwGauges"><strong id="dwSpeed">0</strong> km/h <button id="dwAuto">巡航</button></div>
+  </div>
+  <div id="dwPads">
+   <div><button data-pedal="a" aria-label="左轉">❮</button><button data-pedal="d" aria-label="右轉">❯</button></div>
+   <div><button data-pedal="s">煞車</button><button data-pedal="w">油門</button></div>
+  </div>
+  <button id="dwBoost">噴射 ↑</button>
+ </section>
+ <dialog id="dwDialog" aria-labelledby="dwTitle">
+  <div class="kicker">DRIFTWAY　/　朴子市</div>
+  <h2 id="dwTitle">行程暫停</h2>
+  <p id="dwSummary"></p>
+  <label>座車 <select id="dwCar"><option value="tesla">Tesla</option><option value="gt">GT</option><option value="jeep">吉普車</option><option value="truck">大卡車</option></select></label>
+  <label>車流 <select id="dwCount"><option value="0">無</option><option value="4">少</option><option value="8">中</option><option value="14" selected>多</option></select></label>
+  <p class="sub">按住油門、煞車或方向鍵接手。拖曳環顧，點右上角地圖選目的地。Tesla 可噴射 3 秒，落地冷卻 6 秒。</p>
+  <p class="sub">W / S 加減速　A / D 轉向　V 視角　F 噴射　R 回正　C 巡航　B 地圖　空白鍵暫停</p>
+  <div class="actions"><button id="dwWeather">下雨</button><button id="dwAudio">音效關</button><button id="dwBack">換機車</button></div>
+  <button class="primary" id="dwResume">繼續行駛</button>
+ </dialog>

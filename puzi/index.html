@@ -117,7 +117,7 @@ button:disabled{opacity:.48}
 @media(max-height:520px){#wheel{height:41px;margin-bottom:5px}#options{flex-wrap:wrap;max-width:29vw}#options button{min-height:34px}#visit{min-height:30px;margin-bottom:4px}}
 @media(max-width:620px){#options{max-width:calc(100vw - 144px);flex-wrap:wrap}#options button{padding:5px 6px}#bars{max-width:41px;overflow:hidden}}
 @media(max-width:365px){#options button{padding:5px;font-size:11px}}
-</style></head>
+/*DRIFT_CSS*/</style></head>
 <body>
 <div id="ride" hidden>
  <canvas id="scene"></canvas><div id="rain"></div>
@@ -130,6 +130,7 @@ button:disabled{opacity:.48}
   <div id="wheel" aria-label="按住左右或橫拖轉向"><b>◀ 左轉</b><i>|||</i><b>右轉 ▶</b></div>
   <div class="actions"><button id="manual">自由駕駛</button><button id="auto">巡航</button><button id="halt">煞停</button></div>
  </div>
+<!--DRIFT_UI-->
 </div>
 <div id="atlas">
  <canvas id="map" aria-label="朴子市全市互動地圖"></canvas>
@@ -146,6 +147,7 @@ button:disabled{opacity:.48}
  <div id="places"><button id="stores">附近商店</button><button id="food">餐飲</button><button id="mart">便利商店</button></div>
  <button id="visit" hidden>移到模擬校門旁</button>
  <div class="actions"><button id="enter">自由騎乘</button><button id="start" class="primary">巡航出發　→</button></div>
+ <button id="dwStart"><strong><i></i>DRIFTWAY</strong><span>開車探索朴子　→</span></button>
  </section>
 </div>
 <div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · 內政部地政司 2026 · 通行待核</div>

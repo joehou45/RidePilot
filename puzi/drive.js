@@ -5,7 +5,7 @@ function resetView(){
  head=look=0;viewDrag=null
 }
 function releaseControls(){
- pressed.clear();viewDrag=null;wheelTouch=null;steer=0
+ dwRelease();pressed.clear();viewDrag=null;wheelTouch=null;steer=0
 }
 function drive(){
  if(!driver){
@@ -29,14 +29,14 @@ function viewStep(dt){
 function aimAt(x,z){
  look=clamp(delta(yaw,Math.atan2(z-camera.position.z,x-camera.position.x)),-2.06,2.06)
 }
-function streetCandidate(x,z,angle){
+function streetCandidate(x,z,angle,radius=.44){
  // Only traverse shared OSM nodes. Do not jump to nearby parallel streets or bridges.
  let best=null,score=Infinity
  function test(e){
   let d=project(e,x,z),[a,b]=point(e,d),gap=Math.hypot(x-a,z-b)
-  if(gap>e.width-.44)return
+  if(gap>e.width-radius)return
   let side=(z-e.z)*e.dx-(x-e.x)*e.dz
-  if(e.section.divider&&Math.abs(side)<e.section.divider/2+.4&&
+  if(e.section.divider&&Math.abs(side)<e.section.divider/2+radius&&
     !(d<5&&out[e.a].length>2||e.len-d<5&&out[e.b].length>2))return
   let da=Math.abs(delta(angle,e.angle))
   if(e.one&&da>1.68)return
@@ -52,6 +52,7 @@ function streetCandidate(x,z,angle){
  return best
 }
 function freeStep(dt){
+ if(dw.active){dwMove(dt);return}
  let f=driver,input=directionInput(),wet=state.rain
  let rate=input*(wet?1.3:1.64)
  f.rate=mix(f.rate,rate,1-Math.exp(-dt*12))
@@ -110,5 +111,5 @@ function bindDrive(){
  window.addEventListener('blur',()=>{releaseControls();if(ride)stop()})
 }
 function driveKey(e){
- return ({arrowleft:'a',arrowright:'d',arrowup:'w'})[e.key.toLowerCase()]||e.key.toLowerCase()
+ return ({arrowdown:'s',arrowleft:'a',arrowright:'d',arrowup:'w'})[e.key.toLowerCase()]||e.key.toLowerCase()
 }
