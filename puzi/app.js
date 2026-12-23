@@ -1,6 +1,5 @@
 let last=performance.now(),hudTime=0,previous='',saveTime=0
-function showRide(run,byCar=false){
- driftMode(byCar)
+function showRide(run){
  $('find').blur();$('atlas').hidden=true;$('ride').hidden=false;ride=true
  try{init3D()}catch(e){openMap();$('summary').textContent='3D 需要 WebGL 支援，目前可使用全市地圖。';console.error(e);return}
  for(let car of vehicles){car.node.visible=false;car.edge=null;car.initial=false}
@@ -8,7 +7,7 @@ function showRide(run,byCar=false){
  last=performance.now();hud();renderCity(.02)
 }
 function openMap(){
- stop();releaseControls();ride=false;dwEngine?.update();$('ride').hidden=true;$('atlas').hidden=false
+ stop();releaseControls();ride=false;$('ride').hidden=true;$('atlas').hidden=false
  refreshMap();if(target)fit();else focusOn(...here(),.82)
 }
 function resize(){
@@ -18,7 +17,6 @@ function resize(){
 }
 function hud(){
  let j=nextPlan(),[x,z]=here()
- if(dw.active)dwHud()
  $('street').textContent=nameOf(current)
  $('where').textContent='往'+heading(yaw)+'　·　'+widthLabel(current)+'  ⓘ'
  $('meter').textContent=Math.round(speed*3.6)+' km/h　'+km.toFixed(2)+' km　海拔 '+Math.round(height(x,z))+' m'
@@ -100,7 +98,8 @@ $('flip').onclick=reverse
 $('enter').onclick=()=>showRide(false)
 $('start').onclick=()=>showRide(true)
 $('radar').onclick=openMap
-bindDrive();bindDrift()
+bindDrive()
+$('dwStart').onclick=()=>GP.open()
 $('manual').onclick=()=>{drive();hud()}
 $('face').onclick=()=>{look=Math.abs(look)>.05?0:-Math.PI/2}
 $('rightLook').onclick=()=>{look=Math.PI/2}
@@ -117,7 +116,6 @@ $('reset').onclick=()=>{resetTrip();$('info').close();refreshMap();focusOn(...he
 window.onkeydown=e=>{
  if(e.target.tagName==='INPUT'||$('info').open||$('widthDialog').open||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
  let key=e.key.toLowerCase()
- if(ride&&dw.active){if(!e.repeat)dwKeys(e,key);return}
  if(key==='m'){ride?openMap():showRide(false);return}
  if(!ride)return
  if(key===' '||key==='s'||key==='arrowdown'){e.preventDefault();stop()}
@@ -134,13 +132,13 @@ window.onkeydown=e=>{
 let slowFrames=0
 function frame(t){
  let dt=Math.min(.35,Math.max(0,(t-last)/1000));last=t
- if(ride&&!$('dwDialog').open){
+ if(ride){
   slowFrames=clamp(slowFrames+(dt>.078?1:-.3),0,10)
   if(!reduced&&slowFrames>=6){
    reduced=true;lastX=Infinity
    renderer.setPixelRatio(Math.min(.92,800/innerWidth));resize()
   }
-  let tick=dw.active?1/120:.04
+  let tick=.04
   for(let left=dt;left>0;left-=tick)advance(Math.min(tick,left))
   renderCity(Math.min(dt,.15))
   if(t-hudTime>115){hud();hudTime=t}
@@ -153,8 +151,4 @@ window.onpagehide=saveTrip
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&ride)stop()})
 window.onload=()=>{if(!ride&&!zoomed)fit()}
 refreshMap();fit();requestAnimationFrame(frame)
-{
- let mode=new URLSearchParams(location.search).get('driftway')
- if(mode==='city')showRide(true,true)
- else if(mode!==null)startDrift()
-}
+if(new URLSearchParams(location.search).has('driftway'))GP.open()

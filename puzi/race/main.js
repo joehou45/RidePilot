@@ -1,11 +1,14 @@
 // Screens, race flow, cameras and the frame loop.
 const gp$=id=>document.getElementById(id),root_=gp$('gp'),SAVE='driftway.gp.01'
-const save={cash:3000,cars:['gt'],car:'gt',paint:{gt:0,rally:1,hyper:6},style:{gt:1,rally:4,hyper:2},up:{},medal:{},best:{},ghost:{},set:{music:.7,sfx:.9,guide:1,diff:1,mode:'race',track:'night',quality:0,assist:-1,auto:-1}}
-try{let s=JSON.parse(localStorage.getItem(SAVE));if(s){Object.assign(save,s,{set:{...save.set,...s.set}})}}catch{}
+const save={ver:2,cash:3000,cars:['gt'],car:'gt',paint:{gt:0,rally:1,hyper:6},style:{gt:1,rally:4,hyper:2},up:{},medal:{},best:{},ghost:{},set:{music:.7,sfx:.9,guide:1,diff:1,mode:'race',track:'night',quality:0,assist:-1,auto:-1}}
+try{let s=JSON.parse(localStorage.getItem(SAVE));if(s){
+  // Version 2 moved every circuit into the town centre, so records from the old layouts no longer apply.
+  if(s.ver!==2)Object.assign(s,{ver:2,medal:{},best:{},ghost:{}})
+  Object.assign(save,s,{set:{...save.set,...s.set}})}}catch{}
 const store=()=>{try{localStorage.setItem(SAVE,JSON.stringify(save))}catch{}}
 const MODES={race:'競速',time:'計時',drift:'甩尾'},UPS={engine:'引擎',grip:'抓地',nos:'氮氣'},STYLES=['素面','雙線','斜紋','腰帶','漸層']
-const DRIFT_GOAL={night:[2000,4500,8000],dusk:[4000,9000,15000],dawn:[3500,8000,14000]}
-const BEST_GOAL={night:[60,55,51.5],dusk:[99,92,87],dawn:[93,86,81]}
+const DRIFT_GOAL={night:[1200,3000,6000],dusk:[2000,4500,8500],dawn:[2500,5500,10000]}
+const BEST_GOAL={night:[58,52,48.5],dusk:[53,47.5,44],dawn:[55,49.5,46]}
 const touch=matchMedia('(pointer:coarse)').matches,clockText=t=>isFinite(t)?`${Math.floor(t/60)}:${(t%60).toFixed(2).padStart(5,'0')}`:'–:––.––'
 const setting={get assist(){return save.set.assist<0?touch:!!save.set.assist},get auto(){return save.set.auto<0?touch:!!save.set.auto}}
 let on=false,screen='load',R,view,post,audio,track,scenery,world,sky,sunLight,hemi,fx,race,carViews=[],wheels,look,quality,envRT,mirrorRT,cubeRT,cubeCam,mirrorCam,camera_,effects={},raf=0
@@ -92,7 +95,7 @@ function setupRace(mode,{laps,quiet}={}){
 // Home and garage use the live circuit as their backdrop.
 function parade(){
  setupRace('time',{quiet:true});race.state='show'
- let p=race.player;placeCar(p,track,track.id==='night'?128:track.id==='dusk'?600:310,track.half*.12);p.h+=.10;p.phi=p.h;orbit={a:track.id==='night'?-.62:.62,e:.10,r:7.2};audio?.stop()
+ let p=race.player;placeCar(p,track,track.id==='night'?track.near(2885,3738,80).i*track.ds-26:40,track.half*.12);p.h+=.10;p.phi=p.h;orbit={a:track.id==='night'?-.62:.62,e:.10,r:7.2};audio?.stop()
 }
 function ensureAudio(){try{audio??=makeAudio();audio.ctx.resume();audio.volume(save.set.music,save.set.sfx)}catch{}}
 async function open(){
@@ -192,7 +195,6 @@ async function go_(k){
  if(k==='home'){if(peek!==save.car&&screen==='garage')parade();peek=save.car;orbit.r=7.2;show('home')}
  if(k==='options'){backTo=screen;options();show('options')}
  if(k==='map'){close();openMap()}
- if(k==='city'){close();showRide(true,true)}
  if(k==='home'||k==='garage')audio?.play(true,.25)
 }
 for(let b of root_.querySelectorAll('[data-go]'))b.onclick=()=>go_(b.dataset.go)
@@ -246,6 +248,7 @@ function hud_(dt){
  let lap=Math.min(race.laps,me.lap+1),cur=me.total<0?0:me.done?me.laps.at(-1):race.time-me.lapStart,best=Math.min(...me.laps,race.mode==='time'?save.best[track.id+'/time']??Infinity:Infinity)
  gp$('gpLap').textContent=`LAP ${lap}/${race.laps}`;gp$('gpClock').textContent=clockText(cur);gp$('gpBest').textContent=race.mode==='drift'?race.score.toLocaleString()+' PTS':'BEST '+clockText(best)
  let ss=gp$('gpStyleScore'),live=race.chain>40&&!me.done;ss.hidden=!live;if(live){ss.firstChild.textContent=Math.round(race.chain).toLocaleString();ss.lastChild.textContent=me.drift?`甩尾 ×${race.mult}`:`連段 ×${race.mult}`}
+ {let n=track.street(me.s),e=gp$('gpStreet');if(e.textContent!==n)e.textContent=n}
  if(me.wrong>1&&sayT<=.1)say('方向錯了','按 R 回到賽道',false,.5)
  if(stuck>2.4&&sayT<=.1)say('卡住了？','按 R 回到賽道',false,.8)
  drawMini();drawDial()

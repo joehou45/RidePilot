@@ -5,7 +5,7 @@ function resetView(){
  head=look=0;viewDrag=null
 }
 function releaseControls(){
- dwRelease();pressed.clear();viewDrag=null;wheelTouch=null;steer=0
+ pressed.clear();viewDrag=null;wheelTouch=null;steer=0
 }
 function drive(){
  if(!driver){
@@ -52,7 +52,6 @@ function streetCandidate(x,z,angle,radius=.44){
  return best
 }
 function freeStep(dt){
- if(dw.active){dwMove(dt);return}
  let f=driver,input=directionInput(),wet=state.rain
  let rate=input*(wet?1.3:1.64)
  f.rate=mix(f.rate,rate,1-Math.exp(-dt*12))

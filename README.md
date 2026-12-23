@@ -4,25 +4,16 @@
 
 ## Driftway 朴子大獎賽
 
-[直接開賽](https://joehou45.github.io/RidePilot/puzi/?driftway=1)。在朴子真實道路上封街競速，選單的「城市漫遊」保留原本的 Driftway 巡航。
+[直接開賽](https://joehou45.github.io/RidePilot/puzi/?driftway=1)，或在朴子地圖按 DRIFTWAY。三場比賽都在朴子市區的真實街廓封街進行。
 
-* **賽道**　朴子夜城 2.3 km（雨夜）、四維環線 4.8 km（黃昏）、田園晨霧 4.1 km（清晨）。中心線取自 OSM 路網，由 puzi/race/tracks.py 串成封閉迴圈並放大彎道半徑，路寬、護欄、看台與街景為遊戲設定。真實店名用於街邊招牌，位置經過重新安排。
+* **賽道**　廟口之夜 1.9 km（山通路、開元路、北通路、向榮路、文明路）、市場落日 1.8 km（山通路、南通路、大同路、光復路）、校門晨光 2.0 km（山通路、四維路、市東路、光復路）。中心線取自 OSM 路網，由 puzi/race/tracks.py 串成封閉迴圈並放大彎道半徑。賽道路寬與護欄為遊戲設定。
+* **街區**　puzi/race/town.js 依 OSM 路網、已登錄建物、校地與公園產生街廓。巷口位置與路名、已登錄店名、廟宇和公共建物依實際座標配置。未登錄的店屋、樓高、外觀與廟宇造型為推估示意。少數已登錄建物會因賽道加寬而不顯示。
 * **賽事**　競速（7 名對手、三級難度）、計時（與自己最佳圈的幽靈車比）、甩尾計分。獎牌、獎金、車輛與改裝存在瀏覽器。
 * **車輛**　嵐 GT、虎 RS、雷 V10 為原創虛構車款，由 puzi/race/cars.py 以有號距離場雕塑輸出。
 * **操作**　↑↓←→ 或 WASD 駕駛，空白鍵甩尾，Shift 氮氣，C 視角，B 後視，R 回賽道，Esc 暫停。支援標準手把。手機左側滑動轉向，油門自動，可在設定關閉輔助。倒數時把轉速維持在 62% 至 90% 可取得完美起步。甩尾、貼身超車與跟車尾流會累積氮氣。
 * **畫面**　HDR、ACES、bloom、逐像素動態模糊、光軸、濕地平面反射、車身即時環境反射與太陽陰影。內部解析度會依幀率調整，設定可指定畫質。引擎、輪胎聲與配樂皆為即時合成。
 * **重新產生**　`python puzi/race/tracks.py`、`python puzi/race/cars.py`，再執行 `python puzi/pack.py`。介面增加新字時另跑 puzi/race/fonts.py。Barlow Condensed 與 Noto Sans CJK 均為 SIL OFL 1.1，頁面內嵌子集。
 * **測試**　設定 CHROME 後執行 `python test_race.py`。
-
-## Driftway 城市漫遊
-
-[城市漫遊](https://joehou45.github.io/RidePilot/puzi/?driftway=city) 會從目前存檔路段開始巡航。亦可先於朴子地圖選目的地，再按 DRIFTWAY 開車導航。點右上角地圖可重新選路，與機車共用路網、地形、地標、行人及存檔。
-
-* 按住左側方向鍵轉向，右側煞車或油門調速。手動接管即取消導航，放開油門會滑行。回正會停到目前路段的車道。拖曳可環顧。
-* 點視角切換追車、車頭、座艙及遠景。選單可換車、調整車流、開音效、切換晴雨或換回機車。Tesla 可噴射 3 秒，落地後冷卻 6 秒。
-* 鍵盤 W/S 加減速、A/D 轉向、C 巡航、V 視角、F 噴射、R 回正、B 地圖、M 音效、空白鍵暫停。
-* 取自 Joe 的 [Driftway 台灣 V6](https://github.com/joehou45/joehou45.github.io/tree/65893f303bd326df3855b48b04361c39c872c407/driftway)。puzi/driftway 收錄車體、座艙、輪胎、車輛規格、噴射及音效程式，puzi/pack.py 將模組打包到同一頁面。以 Three.js 渲染，依原加減速及轉向公式調整成市區路網操作。單人模式，保留 RidePilot 路口選路與簡化碰撞，未移入雙人分割畫面、翻車或原版其他路線。車身與路緣碰撞以簡化尺寸判斷，長車急彎可能穿模。
-* 設定 CHROME 後執行 `python test_driftway.py` 驗證桌面及手機模擬。PUZI_URL 可指定公開朴子網址。
 
 ## 嘉義縣朴子市
 

@@ -4,9 +4,9 @@ const smooth=(a,b,x)=>{let t=sat((x-a)/(b-a));return t*t*(3-2*t)}
 const angleDiff=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 function dice(seed){let a=seed>>>0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const TRACKS={
- night:{name:'朴子夜城',en:'PUZI OLD TOWN',sub:'山通路 · 文化北路 · 四維路三段 · 文明路',time:'雨夜',start:1885,half:7,verge:1.5,laps:3,gold:80,blurb:'媽祖文化夜，封街開賽。濕地反光、窄街直角彎，煞車點就是勝負點。'},
- dusk:{name:'四維環線',en:'SIWEI RING',sub:'四維路一至三段 · 文明路 · 山通路',time:'黃昏',start:3350,half:8.5,verge:2.6,laps:2,gold:128,blurb:'繞行市區外環，逆光全油門。長直線靠尾流，進彎前別貪。'},
- dawn:{name:'田園晨霧',en:'PADDY SUNRISE',sub:'嘉 47 · 縣道 167 · 四維路一段',time:'清晨',start:2640,half:7.5,verge:3.2,laps:2,gold:112,blurb:'水田映著日出，晨霧貼著路面。中段連續彎適合一路甩過去。'}
+ night:{name:'廟口之夜',en:'TEMPLE NIGHT',sub:'山通路 · 開元路 · 北通路 · 文明路',time:'雨夜',start:300,half:6,verge:1.2,laps:3,blurb:'從山通路衝進開元路，配天宮就在彎前。老街窄、路面濕，直角彎一個接一個。'},
+ dusk:{name:'市場落日',en:'MARKET SUNSET',sub:'山通路 · 南通路 · 大同路 · 光復路',time:'黃昏',start:190,half:6.3,verge:1.2,laps:3,blurb:'沿第二市場南下，大同路迎著車流方向全開，繞過光復新路圓環再衝回市中心。'},
+ dawn:{name:'校門晨光',en:'SCHOOL RUN',sub:'山通路 · 四維路 · 市東路 · 光復路',time:'清晨',start:140,half:7,verge:1.3,laps:3,blurb:'朴子國小前起跑，四維路拉到極速，市東路斜切回郵局口。三條裡最快的一條。'}
 }
 function makeTrack(id){
  const def=TRACKS[id],raw=TRACK_DATA[id].p,M=raw.length
@@ -103,8 +103,11 @@ function makeTrack(id){
   let tx=lerp(t.TX[i],t.TX[j],f),tz=lerp(t.TZ[i],t.TZ[j],f),l=Math.hypot(tx,tz);tx/=l;tz/=l
   return {x:lerp(t.X[i],t.X[j],f)-tz*d,z:lerp(t.Z[i],t.Z[j],f)+tx*d,y:lerp(t.Y[i],t.Y[j],f),tx,tz,i}
  }
+ // Street names along the lap, from the mapped ways under each section.
+ const parts=TRACK_DATA[id].streets.map(([i,n])=>[wrap(i*L/M-def.start,L),n]).sort((a,b)=>a[0]-b[0])
+ t.street=s=>{let hit=parts.at(-1)[1];for(let [at,n] of parts)if(at<=s)hit=n;return hit}
  t.level=s=>{let f=wrap(s,L)/ds,i=Math.floor(f)%N;return lerp(t.Y[i],t.Y[(i+1)%N],f-Math.floor(f))}
  // Lamps alternate sides. An even count keeps the pattern continuous over the start line.
- t.lamps=2*Math.round(L/2/(id==='night'?26:38));t.lampGap=L/t.lamps
+ t.lamps=2*Math.round(L/2/26);t.lampGap=L/t.lamps
  return t
 }

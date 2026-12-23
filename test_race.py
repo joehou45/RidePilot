@@ -22,18 +22,20 @@ with sync_playwright() as pw:
               const typed=D.race.player.v;key('keyup','ArrowUp')
               D.race.player.auto=true
               for(let i=0;i<30000&&D.screen!=='end';i++){D.advance(1/30);if(i%900===0)D.draw(1/30)}
-              return {typed,screen:D.screen,laps:D.race.player.laps,cars:D.race.cars.length,ghost:!!D.save.ghost[track],calls:D.R.info.render.calls}
+              return {typed,screen:D.screen,laps:D.race.player.laps,cars:D.race.cars.length,town:D.scenery.stats,ghost:!!D.save.ghost[track],calls:D.R.info.render.calls}
             }""", [track, mode])
-            print(track, mode, result)
+            print(track, mode, {k: v for k, v in result.items() if k != 'town'})
             assert result['screen'] == 'end' and result['typed'] > 5
             assert result['cars'] == (8 if mode == 'race' else 1)
+            assert result['town']['signs'] > 15 and result['town']['lots'] > 900
             assert mode != 'time' or result['ghost']
+    assert page.locator('[data-go=city]').count() == 0
     page.locator('#gpEnd [data-act=next]').click()
     page.locator('#gpEvents [data-go=home]').click()
     page.locator('#gpHome [data-go=map]').click()
     assert page.evaluate("!GP.on&&!document.getElementById('atlas').hidden")
     page.locator('#start').click()
-    page.wait_for_function("ride&&mode==='auto'&&!dw.active&&km>0")
+    page.wait_for_function("ride&&mode==='auto'&&km>0")
     assert not errors, errors
     print('PASS')
     browser.close()

@@ -146,7 +146,6 @@ function choose(e){
  cancelPlan();planned={node:j.e.b,edge:e};go(false)
 }
 function advance(dt){
- if(dw.active)dwUpdate(dt)
  if(mode==='pause')return
  if(mode==='free'){freeStep(dt);return}
  let j=nextPlan(),gap=target?remaining():Infinity
@@ -154,9 +153,7 @@ function advance(dt){
  let need=wait?Math.min(gap,j.d):gap
  let speedLimit=[0,5.4,7.6,9,10.5][current.size]
  if(j.d<16&&j.choice&&Math.abs(turn(j.e,j.choice))>.48)speedLimit=Math.min(speedLimit,3.4+j.d*.37)
- if(dw.active&&!dw.lift)speedLimit*=1.24
- if(dw.active&&dw.lift)speedLimit=Math.max(speedLimit,21)
- if((!dw.active||dw.lift<1.9)&&typeof vehicles!=='undefined')for(let car of vehicles){
+ if(typeof vehicles!=='undefined')for(let car of vehicles){
   if(car.node.visible&&car.edge===current&&car.s>offset)
    speedLimit=Math.min(speedLimit,Math.max(0,(car.s-offset-7)*.8))
  }

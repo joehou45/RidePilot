@@ -68,6 +68,7 @@
 #gpTimes{position:absolute;right:calc(var(--gx) + 178px);top:var(--gy);text-align:right;font:italic 700 21px/1.18 "GP Display",sans-serif;font-variant-numeric:tabular-nums}
 #gpClock{font-size:40px;line-height:1}#gpBest{color:var(--gold)}
 #gpMini{position:absolute;right:var(--gx);top:var(--gy);width:160px;height:160px}
+#gpStreet{position:absolute;left:var(--gx);bottom:var(--gb);padding:5px 14px;background:#0a6b43;border:2px solid #f4f6f0;border-radius:3px;font:700 18px/1.35 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;text-shadow:none}#gpStreet:empty{display:none}.gpTouchOn #gpStreet{bottom:auto;top:calc(var(--gy) + clamp(64px,9vw,92px));font-size:14px;padding:2px 9px}.gpIntro #gpStreet{visibility:hidden}
 #gpDial{position:absolute;right:calc(var(--gx) - 10px);bottom:calc(var(--gb) - 8px);width:clamp(210px,23vw,320px);aspect-ratio:1.18}
 #gpSay{position:absolute;left:0;right:0;top:21%;text-align:center;font:900 clamp(30px,4.8vw,64px)/1.1 "GP Han","Noto Sans TC",sans-serif}
 #gpSay.big{font:italic 800 clamp(120px,22vw,280px)/.9 "GP Display","GP Han",sans-serif;top:16%}

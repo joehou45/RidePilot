@@ -1,0 +1,5 @@
+#dwStart{width:100%;background:#192f3a;color:white;border-radius:14px;margin-top:8px;padding:8px 14px;justify-content:space-between}
+#dwStart strong{letter-spacing:.06em;font-style:italic;font-weight:900}
+#dwStart i{display:inline-block;transform:skew(-23deg);width:6px;height:15px;vertical-align:-2px;background:#ff8648;box-shadow:-9px 0 #fff,-18px 0 #fff;margin:0 9px 0 19px}
+#dwStart span{color:#ffbe8f;font-size:14px}
+@media(max-height:520px){#dwStart{min-height:31px;padding:5px 10px;font-size:13px;margin-top:5px}#panel:has(#visit:not([hidden])) #places{display:none}}

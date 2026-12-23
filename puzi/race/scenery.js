@@ -140,6 +140,8 @@ class Bake{
  quad(g,f,a,b,c,d,uv,col,glow=0,n=null){
   let base=g.p.length/3
   if(!n){let ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];n=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];let l=Math.hypot(...n)||1;n=n.map(q=>q/l)}
+  // Geometry frames may follow a side street. Lamp light is always evaluated in circuit space.
+  f=f.l||f
   for(let q of [a,b,c,d]){
    g.p.push(...q);g.n.push(...n);g.c.push(...col);g.g.push(glow)
    let dx=q[0]-f.x,dz=q[2]-f.z
@@ -169,22 +171,19 @@ class Bake{
  }
 }
 function buildScenery(track,quality){
- const {id,N,ds,L,half,wall}=track,look=LOOKS[id],night=id==='night',rural=id==='dawn',rnd=dice(4021+N),group=new T.Group(),bake=new Bake(track)
+ const {id,N,ds,L,half,wall}=track,look=LOOKS[id],night=id==='night',rnd=dice(4021+N),group=new T.Group(),bake=new Bake(track)
  const frame=(s,u=0)=>{let p=track.at(s,u);return {x:p.x,z:p.z,y:p.y,tx:p.tx,tz:p.tz,s:wrap(s,L),u,i:p.i}}
  const white=[1,1,1],grey=v=>[v,v,v],pick=a=>a[rnd()*a.length|0],plain=c=>cellUV(c,3)
- // Real shop names, ordered by distance from the circuit.
- let names=shops.filter(p=>p[6]&&/^[\u4e00-\u9fff]{2,8}$/.test(p[0])).map(p=>{let n=track.near(p[1],p[2],120);return [p[0],n?n.d:999]}).sort((a,b)=>a[1]-b[1]).map(p=>p[0])
- names=[...new Set(names)].slice(0,32)
- const atlas=cityAtlas(names,N),plants=plantAtlas(),boards=boardAtlas()
- const glowCode=`float gpGlow=vGlow*uGlow;`
+ const atlas=cityAtlas([''],N),plants=plantAtlas(),boards=boardAtlas(),plan=townPlan(track,rnd,quality.low?70:118)
  const city_=dress(new T.MeshStandardMaterial({map:atlas.map,emissiveMap:atlas.glow,emissive:0xffffff,roughnessMap:atlas.rough,roughness:1,vertexColors:true}),{
   color:`float dirt=fbm(vWp.xz*.35+vWp.y*.6);diffuseColor.rgb*=.80+.32*dirt;`,
-  light:`outgoingLight+=totalEmissiveRadiance*(vGlow*uGlow-1.);
+  light:`outgoingLight+=totalEmissiveRadiance*(vColor*max(vGlow,0.)*uGlow-1.)+diffuseColor.rgb*max(-vGlow,0.);
    float gl=1.-texture2D(roughnessMap,vRoughnessMapUv).g;if(gl>.6){float fr=.05+.6*pow(1.-max(0.,dot(eyeW,wN)),4.);outgoingLight+=mix(uFogC*1.2,uFogS,pow(max(0.,dot(reflect(-eyeW,wN),uSunDir)),6.))*fr;}`})
  const board=dress(new T.MeshStandardMaterial({map:boards,emissiveMap:boards,emissive:0xffffff,roughness:.5,vertexColors:true}),{light:`outgoingLight+=totalEmissiveRadiance*(vGlow*uGlow-1.);`})
  const leaf=dress(new T.MeshStandardMaterial({map:plants,alphaTest:.42,side:T.DoubleSide,roughness:.9,vertexColors:true}),{
   light:`outgoingLight+=diffuseColor.rgb*uFogS*.35*pow(max(0.,dot(-eyeW,uSunDir)),3.);outgoingLight+=diffuseColor.rgb*vGlow*uGlow;`})
  const materials={city:city_,board,leaf}
+ const lightOf=(x,z)=>{let n=track.near(x,z,260)||{i:0},i=n.i;return {x:track.X[i],z:track.Z[i],tx:track.TX[i],tz:track.TZ[i],s:i*ds,u:0}}
  const barrier=wall+.05
  // --- Road, verge and ground
  const roadGeo=(layerHalf,from,to,yo,cols)=>{
@@ -225,8 +224,8 @@ function buildScenery(track,quality){
    // Vermilion and cream kerbs through the corners.
    float kz=smoothstep(uHalf-.02,uHalf+.02,ax)*smoothstep(uHalf+1.05,uHalf+1.0,ax);
    float kerb=kz*step(.02,vExt.z);float blk=smoothstep(-ps,ps,sin(tc.x*2.094));
-   vec3 shoulder=mix(${rural?'vec3(.085,.095,.035)':id==='dusk'?'vec3(.13,.115,.085)':'vec3(.105,.10,.098)'},${rural?'vec3(.15,.125,.075)':'vec3(.17,.16,.145)'},n2.g)*(.65+.7*n1.g);
-   ${rural?'':'shoulder*=1.-.5*smoothstep(.03,.0,abs(fract(tc.x*.5)-.5)-.47)*0.-.35*(1.-smoothstep(.0,.03+ps,min(fract(tc.x*.625),1.-fract(tc.x*.625))));'}
+   vec3 shoulder=mix(${id==='dusk'?'vec3(.13,.115,.085)':'vec3(.105,.10,.098)'},${'vec3(.17,.16,.145)'},n2.g)*(.65+.7*n1.g);
+   ${'shoulder*=1.-.5*smoothstep(.03,.0,abs(fract(tc.x*.5)-.5)-.47)*0.-.35*(1.-smoothstep(.0,.03+ps,min(fract(tc.x*.625),1.-fract(tc.x*.625))));'}
    col=mix(shoulder,col,onRoad);
    col=mix(col,mix(vec3(.62,.035,.012),vec3(.68,.64,.55),blk)*(.75+.35*n2.g)*(1.-.3*rub),kerb);
    // Start line: chequers and grid boxes.
@@ -276,28 +275,21 @@ function buildScenery(track,quality){
    for(let j=0;j<=d;j++)for(let i=0;i<=w;i++){
     let x=x0+(bx+i)*G,z=z0+(bz+j)*G,n=track.near(x,z,140)
     let y=n?groundAt(x,z)-(n.d<wall+G*.8?.22:0):track.Y[0]-.4;p.push(x,y,z)
-    if(n){used=true;let dx=x-track.X[n.i],dz=z-track.Z[n.i];t.push(n.i*ds+dx*track.TX[n.i]+dz*track.TZ[n.i],-dx*track.TZ[n.i]+dz*track.TX[n.i],n.d,1)}else t.push(0,400,400,0)
+    if(n){used=true;let dx=x-track.X[n.i],dz=z-track.Z[n.i];t.push(n.i*ds+dx*track.TX[n.i]+dz*track.TZ[n.i],-dx*track.TZ[n.i]+dz*track.TX[n.i],n.d,[LAND.CAMPUS,LAND.PARK].includes(plan.at(x,z))?1:0)}else t.push(0,400,400,0)
     if(i<w&&j<d){let a=j*(w+1)+i,b=a+w+1;idx.push(a,b,a+1,a+1,b,b+1)}
    }
-   if(!used&&!rural&&id!=='dusk')continue
+   if(!used)continue
    let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('trk',new T.Float32BufferAttribute(t,4));g.setAttribute('glow',new T.Float32BufferAttribute(new Float32Array(p.length/3),1));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere()
    let m=new T.Mesh(g,groundMat_());m.receiveShadow=true;m.matrixAutoUpdate=false;m.userData.ground=true;roads.add(m)
   }
  }
  function groundMat_(){
-  return materials.ground??=dress(new T.MeshStandardMaterial({color:0xffffff,roughness:.95}),{head:'uniform sampler2D uNoise;float flood;',
-   color:`vec4 n1=texture2D(uNoise,vWp.xz*.13),n2=texture2D(uNoise,vWp.xz*.02);float away=TR.z;
-    vec2 f=mat2(.9397,.342,-.342,.9397)*vWp.xz;vec2 parcel=f/vec2(${rural?'46.,88.':'40.,70.'});float crop=h21(floor(parcel)+3.);vec2 e=abs(fract(parcel)-.5);
-    float bund=max(smoothstep(.478,.488,e.x),smoothstep(.487,.493,e.y));
-    float rows=.5+.5*sin(f.x*15.);rows=mix(rows,.5,smoothstep(20.,80.,distance(vWp,cameraPosition)));
-    vec3 rice=mix(vec3(.050,.095,.018),vec3(.13,.17,.035),crop)*(.55+.6*rows)*(.7+.6*n1.g);vec3 ripe=mix(vec3(.24,.17,.045),vec3(.31,.22,.06),n1.g)*(.6+.5*rows);
-    vec3 grass=mix(vec3(.055,.075,.022),vec3(.15,.14,.055),n2.g*.6+n1.g*.5);
-    vec3 pave=vec3(.085,.082,.080)*(.6+.8*n1.g*n2.g*1.6);
-    flood=${rural?'step(.42,crop)':'step(.72,crop)*0.'}*(1.-bund)*smoothstep(34.,42.,away);
-    vec3 field=mix(crop>.60?ripe:rice,rice,${rural?'1.':'0.'});field=mix(field,vec3(.045,.040,.028)+rice*.35*rows,flood);field=mix(field,grass,bund);
-    float fieldZone=${night?'0.':'smoothstep(26.,36.,away)'};
-    diffuseColor.rgb=mix(${night?'pave':'grass'},field,fieldZone);TR.zw=vec2(1.,0.);`,
-   surface:`roughnessFactor=mix(.95,.05,flood);if(flood>.5){vec2 w=vec2(vn(vWp.xz*1.7+uTime*.5),vn(vWp.xz*1.9-uTime*.4))-.5;normal=normalize((viewMatrix*vec4(normalize(vec3(w.x*.035,1.,w.y*.035)),0.)).xyz);}`})
+  return materials.ground??=dress(new T.MeshStandardMaterial({color:0xffffff,roughness:.95}),{head:'uniform sampler2D uNoise;',
+   color:`vec4 n1=texture2D(uNoise,vWp.xz*.13),n2=texture2D(uNoise,vWp.xz*.02);float green=smoothstep(.35,.65,vTrk.w+(n1.g-.5)*.3);
+    vec3 grass=mix(vec3(.050,.078,.020),vec3(.14,.135,.050),n2.g*.6+n1.g*.5);
+    vec3 pave=vec3(${night?'.085,.082,.080':'.155,.146,.132'})*(.6+.8*n1.g*n2.g*1.6);
+    vec2 slab=abs(fract(vWp.xz*.5)-.5);pave*=1.-.22*smoothstep(.47,.49,max(slab.x,slab.y))*smoothstep(45.,10.,distance(vWp,cameraPosition));
+    diffuseColor.rgb=mix(pave,grass,green);TR.zw=vec2(1.,0.);`})
  }
  // --- Barriers with sponsor boards
  const step=4,boardUV=k=>[0,1-(k+1)/8+.004,1,1-k/8-.004]
@@ -307,16 +299,14 @@ function buildScenery(track,quality){
   let P=(q,u,h)=>[q.x-q.tz*u*sg,q.y+h,q.z+q.tx*u*sg]
   let face=(u0,h0,u1,h1,uv,col,glow=0,geo=g)=>{let a=P(e,u0,h0),b=P(f,u0,h0),c=P(f,u1,h1),d=P(e,u1,h1);sg>0?bake.quad(geo,f,a,b,c,d,uv,col,glow):bake.quad(geo,f,b,a,d,c,uv,col,glow)}
   let u=barrier,conc=plain(2)
-  if(!rural||cornerAt(f.i)||s<120||s>L-200){
    face(u,-.1,u+.10,.34,conc,grey(.8));face(u+.10,.34,u+.16,.96,conc,grey(.9));face(u+.16,.96,u+.40,.96,conc,grey(1))
    let bg=bake.geo(s,'board'),k=(bi*3+(sg>0?4:0))%8,uv=boardUV(k)
    face(u+.085,.30,u+.150,.92,[sg>0?1-along-.25:along,uv[1],sg>0?1-along:along+.25,uv[3]],white,night?1.35:.12,bg)
-   // Catch fence on city straights.
-   if(!rural&&(s%8<.1)){bake.box(f,sg,0,1.95,u+.28,.07,2.0,.07,plain(5),grey(1.4))}
-   if(!rural)for(let h of [1.35,1.75,2.15,2.55,2.9])face(u+.27,h,u+.27,h+.028,plain(5),grey(1.7))
-  }else{
-   face(u,.42,u+.06,.56,plain(3),grey(1.05));face(u+.06,.56,u,.70,plain(3),grey(1.15));if(s%8<.1)bake.box(f,sg,0,.25,u+.12,.12,.9,.12,plain(5),grey(1.5))
-  }
+   // Catch fence only where spectators stand close: the start and the corners. Elsewhere the street stays open.
+   if(cornerAt(f.i)||s<70||s>L-140){
+    if(s%8<.1)bake.box(f,sg,0,1.95,u+.28,.07,2.0,.07,plain(5),grey(1.4))
+    for(let h of [1.35,1.75,2.15,2.55,2.9])face(u+.27,h,u+.27,h+.028,plain(5),grey(1.7))
+   }
  }
  // Corner chevrons and distance boards.
  for(let c of track.corners){
@@ -331,16 +321,30 @@ function buildScenery(track,quality){
    bake.box(f,out,0,1.75,barrier+.45,.16,1.6,1.05,plain(1),grey(.9),.0);for(let k=0;k<v;k++)bake.box(f,out,-.1,2.25-k*.45,barrier+.45,.04,.22,.75,plain(7),[1,.42,.05],night?2:.5)}
  }
  // --- Buildings
- const taken=[],free=(x,z,r)=>taken.every(q=>(q[0]-x)**2+(q[1]-z)**2>(q[2]+r)**2)
  const tints=[[.95,.90,.82],[.86,.86,.84],[.72,.80,.76],[.94,.84,.74],[.80,.74,.70],[.66,.70,.76],[.98,.95,.88]]
- // The dawn circuit keeps its fields open except beside mapped buildings.
- const urbanAt=(x,z)=>rural?Math.hypot(x-2900,z-4100)<640||city.houses.some(([,p])=>Math.hypot(p[0][0]-x,p[0][1]-z)<48):Math.hypot(x-2900,z-4100)<1080||urban.some(p=>inside(x,z,p))
- const near=city.houses.map(([hid,p])=>{let cx=0,cz=0;for(let q of p){cx+=q[0]/p.length;cz+=q[1]/p.length}return {hid,p,cx,cz}}).filter(h=>track.near(h.cx,h.cz,190))
+ const temples=city.places.filter(p=>/[宮殿寺壇亭]$/.test(p[0])&&track.near(p[1],p[2],105)),dropped=[]
+ // Side streets: asphalt at the mapped width, centre dashes and a zebra where each meets the circuit.
+ const mouths=[]
+ for(let q of plan.streets){
+  if(q.own)continue
+  let n=Math.max(1,Math.ceil(q.len/6)),nx=-q.dz*q.half,nz=q.dx*q.half
+  for(let k=0;k<n;k++){
+   let a=k/n,b=(k+1)/n,ax=lerp(q.ax,q.bx,a),az=lerp(q.az,q.bz,a),bx=lerp(q.ax,q.bx,b),bz=lerp(q.az,q.bz,b),mx=(ax+bx)/2,mz=(az+bz)/2,hit=track.near(mx,mz,150);if(!hit||hit.d<half)continue
+   let l=lightOf(mx,mz),g=bake.geo(l.s),lay=(c0,c1,up,uv,col)=>{let P=(x,z,c)=>[x+nx*c,groundAt(x,z)+up,z+nz*c];bake.quad(g,{l},P(ax,az,c0),P(ax,az,c1),P(bx,bz,c1),P(bx,bz,c0),uv,col,0,[0,1,0])}
+   lay(-1.0,1.0,.035,plain(2),grey(night?.30:.42));if(q.half>2.8&&k%2)lay(-.018,.018,.05,plain(4),[.85,.62,.16])
+   if(q.half>2.8)for(let e of [-1,1])lay(e*.93-.014,e*.93+.014,.05,plain(4),grey(.72))
+   if(hit.d<wall+7&&hit.d>wall&&Math.abs(track.TX[hit.i]*q.dx+track.TZ[hit.i]*q.dz)<.8){
+    let sg=Math.sign(-(mx-track.X[hit.i])*track.TZ[hit.i]+(mz-track.Z[hit.i])*track.TX[hit.i]),old=mouths.find(m=>m.sg===sg&&Math.abs(m.i-hit.i)<9)
+    if(!old){mouths.push({i:hit.i,sg,name:q.name,half:q.half});for(let e=-.8;e<=.81;e+=.32){let len=Math.hypot(bx-ax,bz-az),t=.35;let P=(x,z,c)=>[x+nx*c,groundAt(x,z)+.055,z+nz*c],cx=lerp(ax,bx,.5+t),cz=lerp(az,bz,.5+t),dx=lerp(ax,bx,.5-t),dz=lerp(az,bz,.5-t);bake.quad(g,{l},P(dx,dz,e-.08),P(dx,dz,e+.08),P(cx,cz,e+.08),P(cx,cz,e-.08),plain(4),grey(.8),0,[0,1,0])}}
+    else if(!old.name)old.name=q.name
+   }
+  }
+ }
  // Mapped footprints keep their real outline.
- for(let {hid,p,cx,cz} of near){
+ for(let {hid,p,cx,cz} of plan.houses){
+  if(temples.some(t=>inside(t[1],t[2],p)))continue
   let close=Math.min(...p.map((q,i)=>{let r=p[(i+1)%p.length],best=99;for(let t=0;t<1;t+=.125){let n=track.near(lerp(q[0],r[0],t),lerp(q[1],r[1],t),40);if(n)best=Math.min(best,n.d)}return best}))
-  if(close<wall+1.6)continue
-  let R=Math.max(...p.map(q=>Math.hypot(q[0]-cx,q[1]-cz)));taken.push([cx,cz,R*.8])
+  if(close<wall+1.2){dropped.push(hid);continue}
   let n=track.near(cx,cz,220);if(!n)continue
   let y=groundAt(cx,cz)-.3,floors=2+hid%4,top=y+floors*3.3+.8,area=p.reduce((s,q,i)=>{let r=p[(i+1)%p.length];return s+q[0]*r[1]-r[0]*q[1]},0),q=area>0?p:p.slice().reverse(),tint=tints[hid%7],g=bake.geo(n.i*ds)
   let f=Object.assign(frame(n.i*ds,0),{s:n.i*ds})
@@ -357,13 +361,13 @@ function buildScenery(track,quality){
   let tint=pick(tints),cols=Math.max(1,Math.round(w/3.3)),cw=w/cols,fh=3.25,h=floors*fh,y0=-.35
   let g=bake.geo(f.s),P=(a,y,c)=>[f.x+f.tx*a-f.tz*sg*c,f.y+y,f.z+f.tz*a+f.tx*sg*c]
   let Q=(a,b,c,d,uv,col,gl)=>sg>0?bake.quad(g,f,a,b,c,d,uv,col,gl):bake.quad(g,f,b,a,d,c,uv,col,gl)
-  let front=out,shop=opts.shop
+  let front=out,shop=opts.shop,plate=opts.plate,near_=opts.near
   for(let c=0;c<cols;c++)for(let k=0;k<floors;k++){
    let a0=-w/2+c*cw,a1=a0+cw,lit=rnd()<(night?.42:.14),open=shop&&rnd()<.66
    let uv=k===0?(shop?cellUV(open?3+(rnd()*5|0):rnd()*3|0,2):cellUV(rnd()*3|0,2)):cellUV(rnd()*8|0,+lit)
    let set=k===0&&shop?1.5:0
    Q(P(a1,k?k*fh:y0,front+set),P(a0,k?k*fh:y0,front+set),P(a0,(k+1)*fh,front+set),P(a1,(k+1)*fh,front+set),uv,k?tint:white,k===0?2.2:1.05)
-   if(k&&!quality.low&&rnd()<.5)bake.box(f,sg,a0+cw/2,k*fh+.12,front-.42,cw*.96,.16,.86,plain(2),tint,0,{skip:'b'}),bake.box(f,sg,a0+cw/2,k*fh+.62,front-.82,cw*.96,.9,.05,plain(pick([3,1])),grey(.75),0,{skip:'tu'})
+   if(k&&near_&&!quality.low&&rnd()<.5)bake.box(f,sg,a0+cw/2,k*fh+.12,front-.42,cw*.96,.16,.86,plain(2),tint,0,{skip:'b'}),bake.box(f,sg,a0+cw/2,k*fh+.62,front-.82,cw*.96,.9,.05,plain(pick([3,1])),grey(.75),0,{skip:'tu'})
   }
   // Arcade columns, side walls, parapet and rooftop.
   if(shop){for(let e of [-1,1])bake.box(f,sg,e*(w/2-.2),fh/2-.1,front+.25,.4,fh+.4,.5,plain(0),tint,0,{skip:'tu'});let c0=P(w/2,fh-.02,front),c1=P(-w/2,fh-.02,front),c2=P(-w/2,fh-.02,front+1.5),c3=P(w/2,fh-.02,front+1.5);Q(c3,c2,c1,c0,plain(1),white,0)}
@@ -371,34 +375,75 @@ function buildScenery(track,quality){
   Q(P(-w/2,y0,front+depth),P(w/2,y0,front+depth),P(w/2,h+.9,front+depth),P(-w/2,h+.9,front+depth),plain(1),tint,0)
   Q(P(w/2,h,front),P(-w/2,h,front),P(-w/2,h+.9,front),P(w/2,h+.9,front),plain(1),tint,0)
   Q(P(-w/2,h+.5,front),P(-w/2,h+.5,front+depth),P(w/2,h+.5,front+depth),P(w/2,h+.5,front),plain(6),grey(.7),0)
-  if(rnd()<.55)bake.box(f,sg,(rnd()-.5)*w*.4,h+2,front+depth*.6,2.6,3,2.6,plain(3),grey(.75))
-  if(rnd()<.5){let a=(rnd()-.5)*w*.6;bake.box(f,sg,a,h+2.0,front+2.2,1.2,1.5,1.2,plain(4),[.8,.86,.9]);bake.box(f,sg,a,h+.9,front+2.2,1.0,.8,1.0,plain(5),white)}
+  if(near_&&rnd()<.55)bake.box(f,sg,(rnd()-.5)*w*.4,h+2,front+depth*.6,2.6,3,2.6,plain(3),grey(.75))
+  if(near_&&rnd()<.5){let a=(rnd()-.5)*w*.6;bake.box(f,sg,a,h+2.0,front+2.2,1.2,1.5,1.2,plain(4),[.8,.86,.9]);bake.box(f,sg,a,h+.9,front+2.2,1.0,.8,1.0,plain(5),white)}
   // Fascia, awning and blade sign.
   if(shop){
-   let i=rnd()*16|0,uv=[(i%4*512+4)/2048,1-(1536+(i>>2)*128+124)/2048,(i%4*512+508)/2048,1-(1536+(i>>2)*128+4)/2048],fw=Math.min(w-.4,6.4)
+   let i=rnd()*16|0,uv=plate?signs.fascia(plate.i):[(i%4*512+4)/2048,1-(1536+(i>>2)*128+124)/2048,(i%4*512+508)/2048,1-(1536+(i>>2)*128+4)/2048],fw=Math.min(w-.4,6.4)
    let a=P(fw/2,fh+.15,front-.14),b=P(-fw/2,fh+.15,front-.14),c=P(-fw/2,fh+1.4,front-.14),d=P(fw/2,fh+1.4,front-.14)
-   Q(a,b,c,d,uv,white,night?3.0:1.0);bake.box(f,sg,0,fh+.77,front-.03,fw+.12,1.36,.18,plain(5),white,0,{skip:'fb'})
-   if(rnd()<.55){let col=pick([[.65,.10,.06],[.06,.34,.27],[.75,.45,.08],[.10,.22,.45]]);Q(P(w/2-.2,fh-.45,front-1.5),P(-w/2+.2,fh-.45,front-1.5),P(-w/2+.2,fh+.1,front),P(w/2-.2,fh+.1,front),plain(3),col,0);Q(P(-w/2+.2,fh-.47,front-1.5),P(w/2-.2,fh-.47,front-1.5),P(w/2-.2,fh+.08,front),P(-w/2+.2,fh+.08,front),plain(3),col.map(v=>v*.6),0)}
-   if(floors>1&&rnd()<.82){
-    let k=rnd()*16|0,suv=[(k*128+3)/2048,1-1532/2048,(k*128+125)/2048,1-1028/2048],hh=Math.min(5.2,(floors-1)*2.6),y=fh+1.2+hh/2,sw=hh*.25,at=(rnd()<.5?-1:1)*(w/2-.5)
-    for(let e of [-1,1]){let A=P(at+e*.13,y-hh/2,front-.25),B=P(at+e*.13,y-hh/2,front-.25-sw),D=P(at+e*.13,y+hh/2,front-.25),E=P(at+e*.13,y+hh/2,front-.25-sw);(e>0)===(sg>0)?bake.quad(g,f,B,A,D,E,suv,white,night?3.2:1.1):bake.quad(g,f,A,B,E,D,suv,white,night?3.2:1.1)}
+   if(plate){let b_=bake.geo(f.s,'sign');sg>0?bake.quad(b_,f,a,b,c,d,uv,white,night?2.6:.8):bake.quad(b_,f,b,a,d,c,uv,white,night?2.6:.8)}
+   else if(near_&&rnd()<.35)Q(a,b,c,d,uv,white,night?1.5:.5)
+   else Q(a,b,c,d,plain(pick([1,3])),pick([[.55,.16,.12],[.18,.34,.30],[.62,.55,.42],[.22,.28,.38]]),0)
+   bake.box(f,sg,0,fh+.77,front-.03,fw+.12,1.36,.18,plain(5),white,0,{skip:'fb'})
+   if(near_&&rnd()<.55){let col=pick([[.65,.10,.06],[.06,.34,.27],[.75,.45,.08],[.10,.22,.45]]);Q(P(w/2-.2,fh-.45,front-1.5),P(-w/2+.2,fh-.45,front-1.5),P(-w/2+.2,fh+.1,front),P(w/2-.2,fh+.1,front),plain(3),col,0);Q(P(-w/2+.2,fh-.47,front-1.5),P(w/2-.2,fh-.47,front-1.5),P(w/2-.2,fh+.08,front),P(-w/2+.2,fh+.08,front),plain(3),col.map(v=>v*.6),0)}
+   if(floors>1&&plate?.blade>=0){
+    let suv=signs.blade(plate.blade),hh=Math.min(5.2,(floors-1)*2.6),y=fh+1.2+hh/2,sw=hh*.25,at=(rnd()<.5?-1:1)*(w/2-.5)
+    for(let e of [-1,1]){let A=P(at+e*.13,y-hh/2,front-.25),B=P(at+e*.13,y-hh/2,front-.25-sw),D=P(at+e*.13,y+hh/2,front-.25),E=P(at+e*.13,y+hh/2,front-.25-sw);(e>0)===(sg>0)?bake.quad(bake.geo(f.s,'sign'),f,B,A,D,E,suv,white,night?3.2:1.1):bake.quad(bake.geo(f.s,'sign'),f,A,B,E,D,suv,white,night?3.2:1.1)}
     bake.box(f,sg,at,y,front-.25-sw/2,.24,hh+.1,sw+.1,plain(5),white,0,{skip:'lr'})
    }
   }
  }
- for(let sg of [-1,1])for(let row=0;row<(night?3:2);row++)for(let s=6;s<L-6;){
-  let w=row===2?14+rnd()*8:pick([6.6,8.2,9.9,9.9,13.2]),depth=row?11:9+rnd()*3,out=barrier+(row===0?2.7+rnd()*.7:row===1?17+rnd()*6:38+rnd()*16)+(id==='night'?0:3),f=frame(s+w/2,0)
-  s+=w+(rnd()<.07?7:row?rnd()*8:.15)
-  let mx=f.x-f.tz*sg*(out+depth/2),mz=f.z+f.tx*sg*(out+depth/2)
-  let town=night||urbanAt(mx,mz);if(!town&&rnd()>.045)continue
-  if(id!=='night'&&row&&rnd()<.45)continue
-  // Keep the inside of bends open and never build over another part of the circuit.
-  let bad=false;for(let a of [-1,0,1])for(let b of [0,1]){let x=f.x+f.tx*a*w/2-f.tz*sg*(out+b*depth),z=f.z+f.tz*a*w/2+f.tx*sg*(out+b*depth),n=track.near(x,z,60);if(n&&n.d<Math.min(out,barrier+2.2)-.7)bad=true}
-  if(bad||!free(mx,mz,Math.min(w,depth)*.44))continue
-  if(near.some(h=>inside(mx,mz,h.p)))continue
-  taken.push([mx,mz,Math.min(w,depth)*.44])
-  let floors=row===2?5+rnd()*7|0:row===1?3+rnd()*3.4|0:2+rnd()*2.7|0
-  house(f,sg,out,w,depth,floors,{shop:row===0})
+ // Small temples stand at their mapped points and face the nearest street.
+ const shrineAt=[]
+ for(let [name,x,z] of temples){
+  let home=plan.houses.find(q=>inside(x,z,q.p)),cx=home?home.cx:x,cz=home?home.cz:z,best=null
+  if(home&&dropped.includes(home.hid))continue
+  for(let q of plan.streets){let t=sat(((cx-q.ax)*q.dx+(cz-q.az)*q.dz)/q.len),px=q.ax+q.dx*t*q.len,pz=q.az+q.dz*t*q.len,d=Math.hypot(px-cx,pz-cz);if(!best||d<best.d)best={d,px,pz,half:q.half}}
+  if(!best||best.d>75)continue
+  let big=name==='配天宮',tx=(cx-best.px)/best.d,tz=(cz-best.pz)/best.d,size=big?1:home?Math.min(.62,Math.max(.36,Math.sqrt(Math.abs(home.p.reduce((s,q,i)=>{let r=home.p[(i+1)%home.p.length];return s+q[0]*r[1]-r[0]*q[1]},0))/2)/42)):.36
+  let depth=24*size,n=track.near(cx,cz,60),back=Math.max(0,best.half+2.2+depth/2-best.d);cx+=tx*back;cz+=tz*back
+  if(n&&track.near(cx,cz,60)?.d<track.wall+depth*.75)continue
+  let f={x:cx,z:cz,y:groundAt(cx,cz),tx,tz,l:lightOf(cx,cz)};f.s=f.l.s;f.u=0
+  if(!home&&!plan.fits(Object.assign({},f,{tx:-tz,tz:tx}),1,-depth/2,32*size,depth))continue
+  plan.claim(Object.assign({},f,{tx:-tz,tz:tx}),1,-depth/2,34*size,depth);shrineAt.push({name,f,size})
+ }
+ // Grandstand first, then shophouses along the circuit, then along every nearby street.
+ const seats=[]
+ for(let sg of [-1,1])for(let s=-90;s<10;s+=4){let f=frame(s,0);if(plan.fits(f,sg,barrier+2.4,4,8.4,LAND.CAMPUS)){plan.claim(f,sg,barrier+2.4,4,8.4);seats.push([f,sg])}}
+ for(let sg of [-1,1])plan.row(s=>frame(s,0),L,sg,barrier+2.25,true)
+ for(let q of plan.streets)if(!q.own)for(let sg of [-1,1])plan.row(s=>{let x=q.ax+q.dx*s,z=q.az+q.dz*s,l=lightOf(x,z);return {x,z,y:groundAt(x,z),tx:q.dx,tz:q.dz,s:l.s,u:0,l}},q.len,sg,q.half+1.7,false)
+ // Give each registered shop the frontage nearest to its map point.
+ const wanted=shops.filter(p=>p[6]).map(p=>({name:p[0],x:p[1],z:p[2],d:track.near(p[1],p[2],115)?.d})).filter(p=>p.d!==undefined).sort((a,b)=>a.d-b.d),fascia=[],blades=[]
+ const addSign=(text,kind)=>{if(fascia.length>=96)return -1;let i=fascia.findIndex(q=>q.text===text&&q.kind===kind);return i>=0?i:fascia.push({text,kind})-1}
+ for(let m of mouths)if(m.name)m.sign=addSign(m.name,'street')
+ for(let q of wanted){
+  let best=null,bd=24;for(let l of plan.lots)if(!l.plate){let d=Math.hypot(l.cx-q.x,l.cz-q.z);if(d<bd){bd=d;best=l}}
+  if(!best)continue
+  let i=addSign(q.name);if(i<0)break
+  best.plate={i,blade:blades.length<32&&/^[\u4e00-\u9fff]{2,7}$/.test(q.name)?blades.push(q.name)-1:-1};q.done=true
+ }
+ // Named public buildings carry their name on the wall that faces the race.
+ const walls=[]
+ for(let [name,x,z] of city.places){
+  let home=plan.houses.find(q=>inside(x,z,q.p)&&!dropped.includes(q.hid));if(!home||temples.some(t=>t[0]===name))continue
+  let best=null;home.p.forEach((a,i)=>{let b=home.p[(i+1)%home.p.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=track.near((a[0]+b[0])/2,(a[1]+b[1])/2,100);if(n&&len>6&&(!best||n.d-len*.3<best.k))best={k:n.d-len*.3,a,b,len}})
+  let i=best?addSign(name,'place'):-1;if(i>=0)walls.push({...best,i,home})
+ }
+ const signs=signAtlas(fascia,blades,quality.low)
+ materials.sign=dress(new T.MeshStandardMaterial({map:signs.map,emissiveMap:signs.map,emissive:0xffffff,roughness:.45,vertexColors:true}),{light:`outgoingLight+=totalEmissiveRadiance*(vGlow*uGlow-1.);`})
+ for(let l of plan.lots)house(l.f,l.sg,l.out,l.w,l.depth,l.main?2+rnd()*2.9|0:2+rnd()*2.6|0,{shop:l.main||l.plate||l.d<60&&rnd()<.4,plate:l.plate,near:l.d<48})
+ for(let {a,b,len,i,home} of walls){
+  let mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,nx=-dz,nz=dx;if((home.cx-mx)*nx+(home.cz-mz)*nz>0){nx=-nx;nz=-nz}
+  // Right-hand axis seen from outside, so the name always reads left to right.
+  let rx=nz,rz=-nx,w=Math.min(len-1,9),h=w/4,y=groundAt(mx,mz)+5.2,l=lightOf(mx,mz),q=(e,v)=>[mx+nx*.18+rx*e*w/2,y+v*h/2,mz+nz*.18+rz*e*w/2]
+  bake.quad(bake.geo(l.s,'sign'),{l},q(-1,-1),q(1,-1),q(1,1),q(-1,1),signs.fascia(i),white,night?1.9:.6,[nx,0,nz])
+ }
+ // Green street plates at each mouth, readable from both directions.
+ for(let m of mouths){
+  let f=frame(m.i*ds-m.half-1.3,0),u=barrier+.75;bake.box(f,m.sg,0,1.9,u,.09,3.9,.09,plain(5),grey(1.7),0,{skip:'tu'})
+  if(!(m.sign>=0))continue
+  for(let e of [-1,1]){let P=(c,y)=>[f.x+f.tx*e*.06-f.tz*m.sg*c,f.y+y,f.z+f.tz*e*.06+f.tx*m.sg*c],near_=u-.15,far=u+2.05,left=e*m.sg<0?near_:far,right=e*m.sg<0?far:near_
+   bake.quad(bake.geo(f.s,'sign'),f,P(left,3.25),P(right,3.25),P(right,3.80),P(left,3.80),signs.fascia(m.sign),white,night?1.0:.35,[f.tx*e,0,f.tz*e])}
  }
  // --- Street furniture
  const lampAt=[];for(let j=0;j<track.lamps;j++){
@@ -409,10 +454,10 @@ function buildScenery(track,quality){
  }
  // Utility poles with sagging wires.
  {
-  let wires=[],col=rural||id==='dusk'?1:-1
+  let wires=[],col=1
   for(let sg of [-1,1]){let prev=null;for(let s=12;s<L-10;s+=37){
-   let f=frame(s,0),u=barrier+(night?1.7:2.6)
-   if(sg>0&&rnd()<.0)continue
+   let f=frame(s,0),u=barrier+1.15
+   if(plan.at(f.x-f.tz*sg*u,f.z+f.tx*sg*u)===LAND.ROAD){prev=null;continue}
    bake.box(f,sg,0,5,u,.26,10.6,.26,plain(2),grey(.75),0,{skip:'tu'});bake.box(f,sg,0,9.4,u,.1,.1,2.4,plain(5),white);bake.box(f,sg,0,8.6,u,.1,.1,1.8,plain(5),white)
    if(rnd()<.3)bake.box(f,sg,.35,7.4,u,.55,1.0,.55,plain(1),grey(.7))
    let now=[[-1.05,9.55],[0,9.6],[1.05,9.55],[-.7,8.7],[.7,8.7]].map(([a,h])=>[f.x-f.tz*sg*(u+a),f.y+h,f.z+f.tx*sg*(u+a)])
@@ -423,26 +468,28 @@ function buildScenery(track,quality){
  }
  // Vegetation cards.
  function card(f,sg,along,out,w,h,cell,tint,glow=0,yaw=0){
-  let g=bake.geo(f.s,'leaf'),cx=f.x+f.tx*along-f.tz*sg*out,cz=f.z+f.tz*along+f.tx*sg*out,y=cell[1]===0&&out>barrier+18?groundAt(cx,cz):f.y-.1,uv=[cell[0]/4+.002,cell[1]?0.004:.504,(cell[0]+1)/4-.002,cell[1]?.496:.998]
+  let g=bake.geo(f.s,'leaf'),cx=f.x+f.tx*along-f.tz*sg*out,cz=f.z+f.tz*along+f.tx*sg*out,y=f.y-.1,uv=[cell[0]/4+.002,cell[1]?0.004:.504,(cell[0]+1)/4-.002,cell[1]?.496:.998]
   let dx=f.tx*Math.cos(yaw)-f.tz*Math.sin(yaw),dz=f.tz*Math.cos(yaw)+f.tx*Math.sin(yaw)
   bake.quad(g,f,[cx-dx*w/2,y,cz-dz*w/2],[cx+dx*w/2,y,cz+dz*w/2],[cx+dx*w/2,y+h,cz+dz*w/2],[cx-dx*w/2,y+h,cz-dz*w/2],uv,tint,glow,cell[1]?null:[0,1,0].map((v,i)=>i===1?.8:[(-dz)*.6*sg,0,dx*.6*sg][i]))
  }
- const clearTree=(f,sg,out,r)=>{let x=f.x-f.tz*sg*out,z=f.z+f.tx*sg*out,n=track.near(x,z,40);return (!n||n.d>wall+1.2)&&free(x,z,r)}
- for(let sg of [-1,1])for(let s=3;s<L;s+=night?21:rural?8:10){
-  let f=frame(s+rnd()*5,0),out=barrier+(night?1.35:3.2+rnd()*2),palm=!night&&rnd()<(rural?.6:.45),h=palm?9+rnd()*5:night?4.6+rnd()*1.6:6+rnd()*4,town=urbanAt(f.x-f.tz*sg*(out+9),f.z+f.tx*sg*(out+9))
-  if(night&&rnd()<.35||!clearTree(f,sg,out,.3))continue
-  let cell=palm?[2,0]:[rnd()*2|0,0],tint=grey(.85+rnd()*.35);for(let k=0;k<2;k++)card(f,sg,0,out,palm?h*.62:h*.98,h,cell,tint,0,k*1.57+rnd()*.5)
-  // Distant groves in the open country.
-  if(!night&&!town)for(let k=0;k<(quality.low?1:2);k++){let o=out+30+rnd()*150;if(rnd()<.32&&clearTree(f,sg,o,2)){let q=rnd()<.5?[2,0]:[rnd()*2|0,0],hh=8+rnd()*8;card(f,sg,rnd()*8,o,q[0]===2?hh*.62:hh*1.15,hh,q,tint,0,rnd()*.6)}}
+ for(let sg of [-1,1])for(let s=3;s<L;s+=night?27:19){
+  let f=frame(s+rnd()*6,0),out=barrier+1.05,x=f.x-f.tz*sg*out,z=f.z+f.tx*sg*out,far=plan.at(f.x-f.tz*sg*(out+2.4),f.z+f.tx*sg*(out+2.4));if(rnd()<.3||far===LAND.ROAD||(track.near(x,z,40)||{d:99}).d<wall+.7)continue
+  let palm=!night&&far!==LAND.LOT&&rnd()<.4,h=palm?9+rnd()*3:4.4+rnd()*1.7,cell=palm?[2,0]:[rnd()*2|0,0],tint=grey(.85+rnd()*.35);for(let k=0;k<2;k++)card(f,sg,0,out,palm?h*.62:h*.9,h,cell,tint,0,k*1.57+rnd()*.5)
  }
- if(!night)for(let sg of [-1,1])for(let s=0;s<L;s+=3.6){let f=frame(s,0);if(!urbanAt(f.x-f.tz*sg*20,f.z+f.tx*sg*20)&&clearTree(f,sg,barrier+1.4,.2))card(f,sg,0,barrier+.9+rnd()*.8,4.2,.8+rnd()*.9,[3,0],grey(.8+rnd()*.4),0,(rnd()-.5)*.3)}
+ // School grounds, parks and leftover yards inside the blocks.
+ for(let k=0,n=quality.low?1400:4200;k<n;k++){
+  let i=rnd()*N|0,u=(rnd()<.5?-1:1)*(wall+4+rnd()*95),x=track.X[i]-track.TZ[i]*u,z=track.Z[i]+track.TX[i]*u,v=plan.at(x,z);if(!(v===LAND.CAMPUS||v===LAND.PARK||v===0&&rnd()<.5)||(track.near(x,z,60)||{d:99}).d<wall+3)continue
+  let l=lightOf(x,z),f={x,z,y:groundAt(x,z),tx:track.TX[i],tz:track.TZ[i],s:l.s,u:0,l};if(!plan.fits(f,1,-2,4,4,v))continue
+  plan.claim(f,1,-3.5,7,7);let palm=rnd()<(v?.35:.15),h=palm?9+rnd()*4:5+rnd()*4;for(let q=0;q<2;q++)card(f,1,0,0,palm?h*.62:h,h,palm?[2,0]:[rnd()*2|0,0],grey(.8+rnd()*.4),0,q*1.57+rnd())
+ }
  // Crowd behind the fences at the start and at the corners.
  const stands=[]
  function crowd(s0,s1,sg){for(let s=s0;s<s1;s+=3.1){let f=frame(s,0);for(let r=0;r<2;r++)card(f,sg,r*1.5,barrier+.85+r*.75,3.25,2.35+r*.3,[rnd()*4|0,1],grey(night?.8:.95),night?.10:0)}}
- crowd(-130,60,1);crowd(-130,60,-1)
+ crowd(-110,50,1);crowd(-110,50,-1)
+ for(let m of mouths)crowd(m.i*ds-m.half,m.i*ds+m.half,m.sg)
  for(let c of track.corners)if(Math.abs(c.k)>.016)crowd(c.a*ds-34,c.b*ds+14,-Math.sign(c.k))
  // Grandstand
- for(let sg of [1]){for(let r=0;r<6;r++)for(let s=-86;s<8;s+=4){let f=frame(s,0),u=barrier+4.3+r*1.15;if(!track.near(f.x-f.tz*sg*(u+3),f.z+f.tx*sg*(u+3),wall+2)){bake.box(f,sg,0,.6+r*.42,u+.6,4.02,1.2+r*.84,1.15,plain(2),grey(.72),0,{skip:'lru'});card(Object.assign({},f,{y:f.y+1.1+r*.84}),sg,0,u+.4,4.1,2.4,[rnd()*4|0,1],grey(night?.8:1),night?.10:0)}}}
+ for(let [f,sg] of seats)for(let r=0;r<6;r++){let u=barrier+2.6+r*1.15;bake.box(f,sg,0,.6+r*.42,u+.6,4.02,1.2+r*.84,1.15,plain(2),grey(.72),0,{skip:'lru'});card(Object.assign({},f,{y:f.y+1.1+r*.84}),sg,0,u+.4,4.1,2.4,[rnd()*4|0,1],grey(night?.8:1),night?.10:0)}
  // Start gantry: truss, LED fascia and the five lamps.
  const gantry=frame(0,0),lampMat=[]
  for(let sg of [-1,1])for(let e of [-.45,.45])bake.box(gantry,sg,e,3.6,barrier+.9,.16,7.6,.16,plain(5),grey(1.8))
@@ -452,32 +499,47 @@ function buildScenery(track,quality){
  const lamps=[]
  for(let k=0;k<5;k++){let m=new T.Mesh(new T.SphereGeometry(.21,16,10),new T.MeshBasicMaterial({color:0x120202})),u=(k-2)*.72;m.position.set(gantry.x-gantry.tx*.62-gantry.tz*u,gantry.y+6.15,gantry.z-gantry.tz*.62+gantry.tx*u);group.add(m);lamps.push(m)}
  // --- Temple festival: a paifang and lantern canopy over the old street.
- const lanternAt=[]
- function paifang(s){
-  let f=frame(s,0),red=[.62,.055,.03],gold=[1,.62,.16],green=[.05,.36,.28],W=barrier+1.1
-  for(let sg of [-1,1]){for(let u of [W,W+2.6]){bake.box(f,sg,0,u>W?3.2:4.3,u,.72,u>W?6.6:8.8,.72,plain(4),red);bake.box(f,sg,0,.35,u,1.05,.9,1.05,plain(2),grey(.9));bake.box(f,sg,0,u>W?6.3:8.4,u,.95,.3,.95,plain(4),gold,.25)}
-   bake.box(f,sg,0,5.4,W+1.3,.5,.75,2.6,plain(4),green,.05)}
-  bake.box(f,1,0,7.3,0,.62,.7,2*W,plain(4),green,.05);bake.box(f,1,0,8.75,0,.7,.5,2*W+.6,plain(4),red,.06);bake.box(f,1,0,8.02,0,.42,.85,2*W-.6,plain(4),[.9,.75,.5],.18)
-  for(let e of [-1,1]){bake.box(f,1,e*.36,8.02,0,.04,.92,7.4,plain(4),[.30,.02,.012],.3);
-   for(let k=-13;k<=13;k++)bake.box(f,1,e*.38,7.02,k*W/13.5,.05,.14,.2,plain(7),gold,night?2.2:.5)}
-  // Swallowtail roofs built from strips along the span.
-  function roof(cu,y,span,deep,lift){
-   let n=22,g=bake.geo(f.s),P=(a,h,c)=>[f.x+f.tx*a-f.tz*c,f.y+h,f.z+f.tz*a+f.tx*c]
+ const lanternAt=[],red=[.62,.055,.03],gold=[1,.62,.16],green=[.05,.36,.28]
+ // Swallowtail roof built from strips along the span.
+ function roof(f,cu,y,span,deep,lift,rise=1.25,mid=0){
+   let n=22,g=bake.geo(f.s),P=(a,h,c)=>[f.x+f.tx*(a+mid)-f.tz*c,f.y+h,f.z+f.tz*(a+mid)+f.tx*c]
    let crv=t=>lift*Math.pow(Math.abs(t),3.4)
    for(let i=0;i<n;i++){let t0=i/n*2-1,t1=(i+1)/n*2-1,c0=cu+t0*span/2,c1=cu+t1*span/2,h0=y+crv(t0),h1=y+crv(t1),col=i%2?[.80,.24,.05]:[.70,.18,.04]
-    for(let e of [-1,1]){let q=[P(e*deep,h0,c0),P(e*deep,h1,c1),P(0,h1+1.25,c1),P(0,h0+1.25,c0)];if(e<0)q=[q[1],q[0],q[3],q[2]];q=[q[1],q[0],q[3],q[2]];bake.quad(g,f,...q,plain(3),col,.10);let r=[P(e*deep,h0-.22,c0),P(e*deep,h1-.22,c1),P(e*deep,h1,c1),P(e*deep,h0,c0)];if(e>0)r=[r[1],r[0],r[3],r[2]];bake.quad(g,f,...r,plain(7),gold,night?1.1:.35);let u=[P(e*deep,h0-.2,c0),P(e*deep,h1-.2,c1),P(0,h1-.2,c1),P(0,h0-.2,c0)];if(e>0)u=[u[1],u[0],u[3],u[2]];u=[u[1],u[0],u[3],u[2]];bake.quad(g,f,...u,plain(4),[.4,.05,.03],.25)}
-    bake.box(Object.assign({},f),1,0,(h0+h1)/2+1.36,(c0+c1)/2,.34,.36+Math.abs(h1-h0),span/n+.03,plain(4),[.10,.45,.36],.25)}
-   for(let e of [-1,1]){let h=y+lift+1.6;bake.box(f,1,0,h+.45,cu+e*span*.498,.16,1.3,.18,plain(4),gold,.7);bake.box(f,1,0,h+.95,cu+e*span*.53,.13,.24,1.0,plain(4),gold,.7)}
-   bake.box(f,1,0,y+1.95,cu,.5,.9,.6,plain(7),[1,.35,.08],night?1.6:.4)
+    for(let e of [-1,1]){let q=[P(e*deep,h0,c0),P(e*deep,h1,c1),P(0,h1+rise,c1),P(0,h0+rise,c0)];if(e<0)q=[q[1],q[0],q[3],q[2]];q=[q[1],q[0],q[3],q[2]];bake.quad(g,f,...q,plain(3),col,night?-.30:-.04);let r=[P(e*deep,h0-.22,c0),P(e*deep,h1-.22,c1),P(e*deep,h1,c1),P(e*deep,h0,c0)];if(e>0)r=[r[1],r[0],r[3],r[2]];bake.quad(g,f,...r,plain(7),gold,night?1.1:.35);let u=[P(e*deep,h0-.2,c0),P(e*deep,h1-.2,c1),P(0,h1-.2,c1),P(0,h0-.2,c0)];if(e>0)u=[u[1],u[0],u[3],u[2]];u=[u[1],u[0],u[3],u[2]];bake.quad(g,f,...u,plain(4),[.4,.05,.03],night?-.5:-.05)}
+    bake.box(Object.assign({},f),1,mid,(h0+h1)/2+rise+.11,(c0+c1)/2,.34,.36+Math.abs(h1-h0),span/n+.03,plain(4),[.10,.45,.36],night?-.35:-.04)}
+   for(let e of [-1,1]){let h=y+lift+rise+.35;bake.box(f,1,mid,h+.45,cu+e*span*.498,.16,1.3,.18,plain(4),gold,night?-.7:-.08);bake.box(f,1,mid,h+.95,cu+e*span*.53,.13,.24,1.0,plain(4),gold,night?-.7:-.08)}
+   bake.box(f,1,mid,y+rise+.7,cu,.5,.9,.6,plain(7),[1,.35,.08],night?1.6:.4)
   }
-  roof(0,9.05,2*W+3.2,2.0,1.25);for(let sg of [-1,1])roof(sg*(W+1.4),6.85,5.4,1.7,.85)
+ function paifang(s){
+  let f=frame(s,0),W=barrier+.75
+  for(let sg of [-1,1]){for(let u of [W,W+2.6]){bake.box(f,sg,0,u>W?3.2:4.3,u,.72,u>W?6.6:8.8,.72,plain(4),red,night?-.35:-.04);bake.box(f,sg,0,.35,u,1.05,.9,1.05,plain(2),grey(.9));bake.box(f,sg,0,u>W?6.3:8.4,u,.95,.3,.95,plain(4),gold,night?-.4:-.05)}
+   bake.box(f,sg,0,5.4,W+1.3,.5,.75,2.6,plain(4),green,night?-.4:-.05)}
+  bake.box(f,1,0,7.3,0,.62,.7,2*W,plain(4),green,night?-.4:-.05);bake.box(f,1,0,8.75,0,.7,.5,2*W+.6,plain(4),red,night?-.4:-.05);bake.box(f,1,0,8.02,0,.42,.85,2*W-.6,plain(4),[.9,.75,.5],night?-.3:-.05)
+  for(let e of [-1,1]){bake.box(f,1,e*.36,8.02,0,.04,.92,7.4,plain(4),[.30,.02,.012],.3);
+   for(let k=-13;k<=13;k++)bake.box(f,1,e*.38,7.02,k*W/13.5,.05,.14,.2,plain(7),gold,night?2.2:.5)}
+  roof(f,0,9.05,2*W+3.2,2.0,1.25);for(let sg of [-1,1])roof(f,sg*(W+1.4),6.85,5.4,1.7,.85)
   let label=canvasTexture(1024,128,(c,w,h)=>{c.fillStyle='#4a0804';c.fillRect(0,0,w,h);c.strokeStyle='#ffc45a';c.lineWidth=8;c.strokeRect(6,6,w-12,h-12);c.fillStyle='#ffd27a';c.font='900 92px '+SERIF;c.textAlign='center';c.textBaseline='middle';c.fillText('朴 仔 腳 媽 祖 文 化 夜',w/2,h/2+4)})
   for(let e of [-1,1]){let m=new T.Mesh(new T.PlaneGeometry(7.2,.88),new T.MeshBasicMaterial({map:label,color:C(1,1,1).multiplyScalar(night?1.5:.8)}));m.position.set(f.x+f.tx*e*.40,f.y+8.02,f.z+f.tz*e*.40);m.rotation.y=Math.atan2(f.tx*e,f.tz*e);group.add(m)}
  }
  function lanterns(s0,s1,gap){for(let s=s0,j=0;s<s1;s+=gap,j++){let f=frame(s,0),n=quality.low?7:11;for(let k=0;k<n;k++){let t=k/(n-1)*2-1,u=t*(barrier+1.2),h=7.4-1.5*(1-t*t);lanternAt.push([f.x-f.tz*u,f.y+h,f.z+f.tx*u,(j+k)%4===0?1:0]);if(k<n-1){let t2=(k+1)/(n-1)*2-1,u2=t2*(barrier+1.2),h2=7.4-1.5*(1-t2*t2),g=bake.geo(f.s);bake.quad(g,f,[f.x-f.tz*u,f.y+h+.42,f.z+f.tx*u],[f.x-f.tz*u2,f.y+h2+.42,f.z+f.tx*u2],[f.x-f.tz*u2,f.y+h2+.45,f.z+f.tx*u2],[f.x-f.tz*u,f.y+h+.45,f.z+f.tx*u],plain(5),white)}}}}
- if(night){paifang(150);paifang(L-420);lanterns(60,330,15);lanterns(L-300,L-30,18);lanterns(1200,1330,16)}
- else if(id==='dusk'){paifang(620);lanterns(560,680,20)}
- else paifang(330)
+ // Temple halls: t points from the street into the site. Negative glow marks floodlit surfaces.
+ const flood=night?-.42:-.06
+ for(let {name,f,size:k} of shrineAt){
+  let hall=(mid,w,d,h,tiers)=>{
+   bake.box(f,1,mid,.35,0,d*2+2.2,1.1,w,plain(2),grey(.85),flood*.5);bake.box(f,1,mid+1.4*k,h/2+.4,0,d*2-2.6*k,h,w-1.6,plain(1),[.70,.16,.09],flood)
+   let n=Math.max(4,Math.round(w/4.2)&~1);for(let i=0;i<=n;i++){let c=-w/2+.6+(w-1.2)*i/n;bake.box(f,1,mid-d+.5,h/2+.4,c,.48,h,.48,plain(4),red,flood);if(i<n&&i!==n/2)lanternAt.push([f.x+f.tx*(mid-d+.2)-f.tz*(c+(w-1.2)/n/2),f.y+h-.75,f.z+f.tz*(mid-d+.2)+f.tx*(c+(w-1.2)/n/2),i%2])}
+   bake.box(f,1,mid-d+.5,h-.1,0,.6,.9,w,plain(4),green,flood);bake.box(f,1,mid-d+.18,h-.1,0,.05,.12,w,plain(7),gold,night?1.6:.4)
+   bake.box(f,1,mid-d+2.4*k+.7,h*.42+.4,0,.1,h*.8,w*.24,plain(7),[1,.50,.16],night?1.0:.25)
+   for(let q=0;q<tiers;q++){let f_=1-q*.30;if(q)bake.box(f,1,mid,h+.9+q*2.3*k,0,d*1.1,2.2*k,w*f_-2,plain(4),[.72,.42,.14],flood);roof(f,0,h+.45+q*(2.5*k+.5),w*f_+2.4,d*(1-.22*q)+1.0,1.5*k+.35,1.9*k+.4,mid)}
+  }
+  hall(-6.5*k,31*k,4.2*k,4.6*k+1.6,size_(k));hall(5.5*k,27*k,6.2*k,6.4*k+1.8,2)
+  let label=canvasTexture(512,160,(c,w,h)=>{c.fillStyle='#3a0603';c.fillRect(0,0,w,h);c.strokeStyle='#ffc45a';c.lineWidth=9;c.strokeRect(7,7,w-14,h-14);c.fillStyle='#ffd98c';let n=Math.min(6,name.length);c.font=`900 ${Math.min(112,440/n)}px `+SERIF;c.textAlign='center';c.textBaseline='middle';c.fillText(name.slice(0,6),w/2,h/2+5)})
+  let m=new T.Mesh(new T.PlaneGeometry(6.4*k+1.4,2*k+.44),new T.MeshBasicMaterial({map:label,color:C(1,1,1).multiplyScalar(night?1.7:.85)})),a=-6.5*k-4.2*k+.1;m.position.set(f.x+f.tx*a,f.y+4.6*k+1.55,f.z+f.tz*a);m.rotation.y=Math.atan2(-f.tx,-f.tz);group.add(m)
+ }
+ function size_(k){return k>.8?2:1}
+ const sAt=(x,z)=>(track.near(x,z,60)||{i:0}).i*ds,gate=s=>{for(let k=0;k<70;k+=2)for(let e of [-1,1]){let f=frame(s+e*k,0),ok=!cornerAt(f.i);for(let sg of [-1,1])for(let q of [-3,0,3])for(let o of [1.5,3.2,5])if(plan.at(f.x+f.tx*q-f.tz*sg*(barrier+o),f.z+f.tz*q+f.tx*sg*(barrier+o))===LAND.ROAD)ok=false;if(ok)return paifang(f.s)}}
+ if(night){let a=sAt(2690,3904),b=sAt(2925,3706);lanterns(a,b,15);lanterns(L-190,L-20,18);lanterns(30,150,18);gate(b-70);gate(90)}
+ else if(id==='dusk'){lanterns(20,170,17);gate(120)}
  let lanternMesh=null
  if(lanternAt.length){
   let prof=[];for(let i=0;i<=10;i++){let t=i/10;prof.push(new T.Vector2(.10+.30*Math.pow(Math.sin(Math.PI*t),.55),(t-.5)*.72))}
@@ -490,5 +552,5 @@ function buildScenery(track,quality){
   lanternMesh.frustumCulled=false;group.add(lanternMesh)
  }
  bake.finish(materials,group,look.cast)
- return {group,roads,lamps,materials,gantry,atlas,dispose(){group.traverse(m=>{m.geometry?.dispose?.();if(m.material?.map&&m.material.map!==atlas.map)m.material.map.dispose()});for(let t of Object.values(atlas))t.dispose();plants.dispose();boards.dispose();for(let m of [...Object.values(materials),roadMat])m.dispose()}}
+ return {group,roads,lamps,materials,gantry,atlas,stats:{lots:plan.lots.length,signs:wanted.filter(q=>q.done).length,shops:wanted.length,temples:shrineAt.map(q=>q.name),dropped:dropped.length,mapped:plan.houses.length,mouths:mouths.map(m=>m.name)},dispose(){group.traverse(m=>{m.geometry?.dispose?.();if(m.material?.map&&m.material.map!==atlas.map)m.material.map.dispose()});for(let t of Object.values(atlas))t.dispose();plants.dispose();boards.dispose();signs.map.dispose();for(let m of [...Object.values(materials),roadMat])m.dispose()}}
 }
