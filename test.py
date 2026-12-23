@@ -28,7 +28,7 @@ with sync_playwright() as pw:
  p.click('#nav')
  p.click('#pause');p.click('#reset');p.click('#yes')
  p.evaluate('refresh();render()')
- assert p.evaluate('state.s===0&&legacy.visible')
+ assert p.evaluate('state.s===0&&study.visible&&first')
  p.click('#cruise')
  p.evaluate('simulate(.02)')
  p.keyboard.press('e')
@@ -56,12 +56,32 @@ with sync_playwright() as pw:
  }
  return lengths[1]>lengths[0]
  }""")
- assert p.evaluate("""()=>{
+ result=p.evaluate("""()=>{
  state=fresh();resetMotion();state.real=false;cruise=true
- for(let i=0;i<32000&&!state.done;i++)simulate(.02)
- return state.done&&state.fuel===83&&state.water===82
+ let minGap=Infinity, minPair=Infinity, segments=new Set(), maxResident=0
+ for(let i=0;i<32000&&!state.done;i++){
+  simulate(.02)
+  for(let c of forward)minGap=Math.min(minGap,Math.abs(c.s-state.s))
+  for(let j=1;j<forward.length;j++)minPair=Math.min(minPair,forward[j-1].s-forward[j].s)
+  let segment=surfaces.find(({a})=>a<=state.s&&a+96>state.s)
+  if(!segments.has(segment.a)||state.done){
+   render()
+   segments.add(segment.a)
+   let u=segment.uniforms
+   if(!first||!study.visible||legacy.visible||!segment.mesh.visible||!u.damage.value||!u.canopy.value)
+    throw Error("Missing RoadLab at "+state.s)
+   if(Math.abs(camera.position.y-road(Math.min(state.s+.18,L)).y-1.39)>.01)
+    throw Error("Camera height at "+state.s)
+   maxResident=Math.max(maxResident,surfaces.filter(v=>v.uniforms.damage.value).length)
+  }
+ }
+ return {done:state.done&&state.fuel===83&&state.water===82,distance:state.s,
+         minGap,minPair,maxResident,segments:segments.size}
  }""")
+ print(result,flush=True)
+ assert result["done"] and result["segments"]>=61 and result["maxResident"]<=4
+ assert result["minGap"]>=6.99 and result["minPair"]>=7.99
  p.evaluate('()=>{modal.close();startStudy();state.s=3539;cruise=true;for(let j=0;j<100;j++)simulate(.02);render()}')
- assert p.evaluate('state.s>3540&&legacy.visible&&!study.visible')
+ assert p.evaluate('state.s>3540&&!legacy.visible&&study.visible&&first')
  assert not errors,errors;print('ok',errors)
  b.close()

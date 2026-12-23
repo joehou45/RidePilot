@@ -1,10 +1,12 @@
-// RoadLab visual layer for the Kangzhuang Road section. World coordinates and driving physics come from game.js.
-const A=3010,B=3540,study=new T.Group()
+// RoadLab visual layer for the full southbound route. World coordinates and driving physics come from game.js.
+const A=0,B=L,study=new T.Group(),mobileGPU=matchMedia('(pointer:coarse)').matches
+const fromRoad=-48,toRoad=L+74
+const atStop=s=>stops.some(([z])=>Math.abs(z-s)<21)
 scene.add(study)
-const landscape=terrainOnly.map(m=>m.clone());for(let m of [...landscape,...houseOnly.map(m=>m.clone())])study.add(m)
+const landscape=terrainOnly.map(m=>m.clone());for(let m of [...landscape,...houseOnly.map(m=>m.clone()),...stopMeshes.map(m=>m.clone())])study.add(m)
 let active=true
 function beginFull(run){
- slot=fullSlot;state=run;resetMotion();active=true;first=false
+ slot=fullSlot;state=run;resetMotion()
  notice='';until=0;document.body.classList.remove('clean');$('clean').textContent='收合'
  resume();resizeGame()
 }
@@ -12,7 +14,7 @@ function fullRoute(){
  const saved=load(fullSlot)
  if(!saved&&slot===studySlot){beginFull(fresh());return}
  show('台 4 線 · 全程 5.77 km',`<p>瑞安路二段 → 康莊路 → 環湖路口</p>
- <p>3.010–3.540 km 自動切換擬真路面。試騎和全程的存檔分開保存。從起點重跑後，下次存檔或停靠會更新全程進度。</p>
+ <p>全程沿用目前的畫風與視角。試騎和全程的存檔分開保存。從起點重跑後，下次存檔或停靠會更新全程進度。</p>
  <div class="row wrap">${saved?'<button class="green" id="continueFull">讀取全程存檔 · '+km(saved.s)+'</button>':''}
  <button id="newFull">從瑞安路出發</button><button id="stay">取消</button></div>`)
  if(saved)action('continueFull',()=>beginFull(saved))
@@ -21,8 +23,8 @@ function fullRoute(){
 action('full',fullRoute)
 function startStudy(){
  slot=studySlot
- state=fresh();state.s=A+18;state.min=8*60;resetMotion()
- first=true;active=true;notice='';until=0;refresh()
+ state=fresh();state.s=3028;state.min=8*60;resetMotion()
+ notice='';until=0;refresh()
 }
 function flip(){active=!active;render()}
 function hideDisplay(){
@@ -37,7 +39,13 @@ action('again',()=>{
  action('stay',resume);action('jump',()=>{startStudy();resume();render()})
 })
 for(let id of ['clean','hidetoggle'])action(id,hideDisplay)
-action('rolling',()=>{if(state.done){menu();return}cruiseToggle();render()});action('hold',menu);action('shower',weather)
+function driveButton(){
+ if(state.done){menu();return}
+ if(cruise||speed>.1){speed=0;cruise=false;autoStop=null;keys.w=false;lean=0}
+ else cruise=true
+ render()
+}
+action('rolling',driveButton);action('hold',menu);action('shower',weather)
 let sr=73733
 function rand(){sr=(Math.imul(sr,1664525)+1013904223)>>>0;return sr/4294967296}
 const U=(a,b)=>a+rand()*(b-a)
@@ -81,7 +89,7 @@ function crack(x,y,a,len,depth,width){
  }
  flaws.push({pts,width,y})
 }
-for(let s=2970;s<3760;s+=U(3,15)){
+for(let s=fromRoad;s<toRoad;s+=U(3,15)){
  let x=U(-3.2,3.2)
  crack(x,s,rand()<.8?1.56:U(-.5,.5),U(.4,6),2,U(.008,.033))
  if(rand()<.42){
@@ -90,9 +98,9 @@ for(let s=2970;s<3760;s+=U(3,15)){
  }
 }
 function repairs(from){
- let c=surface(768,4096)
+ let c=mobileGPU?surface(512,2048):surface(768,4096)
  c.fillStyle='#808080';c.fillRect(0,0,c.canvas.width,c.canvas.height)
- c.scale(96,4096/100);c.translate(4,-from+2)
+ c.scale(c.canvas.width/8,c.canvas.height/100);c.translate(4,-from+2)
  for(let f of flaws){
   if(f.y<from-10||f.y>from+108)continue
   c.beginPath();for(let [x,y] of (f.box||f.pts))c.lineTo(x,y)
@@ -251,8 +259,9 @@ function leafBatch(){
  })
  leaves=flora.map(()=>[])
 }
-for(let s=2960;s<3800;s+=2){
+for(let s=fromRoad;s<toRoad;s+=2){
  for(let k of [-1,1]){
+  if(k>0&&atStop(s))continue
   let e=k>0?5:12
   if(rand()<.27){
    let h=U(8,19)
@@ -270,7 +279,7 @@ for(let s=2960;s<3800;s+=2){
 }
 leafBatch()
 const poles=[]
-for(let s=2973;s<3780;s+=U(32,51))poles.push(s)
+for(let s=fromRoad+15;s<toRoad;s+=U(32,51))if(!atStop(s))poles.push(s)
 function shadows(from){
  let c=surface(512,2048)
  c.fillStyle='white';c.fillRect(0,0,512,2048)
@@ -285,10 +294,11 @@ function shadows(from){
   c.restore()
  }
  for(let z of poles){
+  if(z<from-6||z>from+112)continue
   c.strokeStyle='#575757';c.beginPath();c.moveTo(5.25,z);c.lineTo(-5.7,z-5.2);c.lineWidth=.18;c.stroke()
  }
  let blur=surface(512,2048);blur.filter='blur(1.05px)';blur.drawImage(c.canvas,0,0)
- return texture(blur)
+ c.canvas.width=c.canvas.height=1;return texture(blur)
 }
 function ribbon(a,b,l,r,y,material,step=2){
  const geom=new T.BufferGeometry(),pts=[],uv=[],idx=[]
@@ -309,7 +319,7 @@ function ribbon(a,b,l,r,y,material,step=2){
  let mesh=new T.Mesh(geom,material);study.add(mesh);return mesh
 }
 const surfaces=[]
-for(let a=2980;a<3730;a+=96){
+for(let a=fromRoad;a<toRoad;a+=96){
  let uniforms={...shade,origin:{value:a},damage:{value:null},canopy:{value:null}}
  let m=new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:vs,fragmentShader:roadFS})
  let mesh=ribbon(a,a+96,-11.25,4.58,0,m,1.5)
@@ -323,7 +333,7 @@ function selectRoad(s){
    u.damage.value=repairs(a);u.canopy.value=shadows(a)
   }
   if(!show&&u.damage.value){
-   for(let t of [u.damage,u.canopy]){t.value.dispose();t.value=null}
+   for(let t of [u.damage,u.canopy]){t.value.dispose();t.value.image.width=t.value.image.height=1;t.value=null}
   }
  }
 }
@@ -348,10 +358,10 @@ const dirt=new T.ShaderMaterial({side:T.DoubleSide,uniforms:shade,vertexShader:v
  void main(){vec3 f=texture2D(grain,q*.32).rgb;
  vec3 col=mix(vec3(.132,.152,.085),vec3(.315,.326,.19),f.g)+(f.b-.5)*.29;
  gl_FragColor=vec4(col*(.35+day*.65),1.);}`})
-for(let [l,r] of [[-22,-11.25],[4.58,19]])ribbon(2970,3720,l,r,(x,s)=>-.02-Math.abs(x-(x>0?4.58:-11.25))*.04,dirt)
+for(let [l,r] of [[-22,-11.25],[4.58,19]])ribbon(fromRoad,toRoad,l,r,(x,s)=>-.02-Math.abs(x-(x>0?4.58:-11.25))*.04,dirt)
 const trim=new T.MeshLambertMaterial({color:0x807e74,side:T.DoubleSide})
-ribbon(2970,3720,-4.05,-3.54,.17,trim)
-ribbon(2970,3720,-3.56,-3.51,x=>x< -3.54?.17:0,metal)
+ribbon(fromRoad,toRoad,-4.05,-3.54,.17,trim)
+ribbon(fromRoad,toRoad,-3.56,-3.51,x=>x< -3.54?.17:0,metal)
 function rail(a,b,x){
  // Rolled steel W section and a folded top lip.
  let shape=[[0,.40],[.06,.46],[0,.52],[.06,.60],[0,.67],[.077,.73]]
@@ -360,7 +370,7 @@ function rail(a,b,x){
   ribbon(a,b,x+r,x+t,v=>v===x+r?h:k,j%2?metal:steelDark)
  }
 }
-rail(2968,3720,4.15)
+for(let i=1;i<stops.length;i++)rail(stops[i-1][0]+20,stops[i][0]-20,4.15)
 function install(g,p,w,h,d,c,angle=0){item(g,p,w,h,d,c,angle)}
 function solid(){
  for(let [g,arr] of batches){
@@ -370,13 +380,16 @@ function solid(){
  }
  batches.clear()
 }
-for(let s=2970;s<3720;s+=3){
+for(let s=fromRoad;s<toRoad;s+=3){
+ if(s%288===0)solid()
  let d=direction(s),ang=Math.atan2(d.x,d.z)
+ if(!atStop(s)){
  for(let ht of [.457,.605])install(geoBox,pos(s,4.128,ht),.029,.024,.032,0x404044,ang)
  install(geoBox,pos(s,4.28,.27),.113,1.01,.14,0x74776c,ang)
  if(s%15===0){
   install(geoBox,pos(s,4.22,.77),.105,.24,.029,0xd0ccc1,ang)
   install(geoBox,pos(s,4.22,.826).addScaledVector(d,-.023),.076,.079,.014,0xff8f12,ang)
+ }
  }
  if(s%9===0)install(geoBox,pos(s,-3.29,.021),.094,.04,.14,0xd59e42,ang)
  if(s%12===0){
@@ -385,26 +398,31 @@ for(let s=2970;s<3720;s+=3){
    install(geoBox,pos(s,-3.76,.83),.11,.15,.045,0xeac565,ang)
  }
 }
+const poleMesh=new T.CylinderGeometry(.102,.175,12,10)
+const bandMesh=new T.CylinderGeometry(.17,.172,.17,10)
+const bandVertices=bandMesh.attributes.position
+for(let i=0;i<bandVertices.count;i++)bandVertices.setY(i,bandVertices.getY(i)+.68*bandVertices.getX(i))
+const spans=[]
 let wireMat=new T.LineBasicMaterial({color:0x37352f,transparent:true,opacity:.68})
 for(let [i,s] of poles.entries()){
  let d=direction(s),ang=Math.atan2(d.x,d.z)
- install(new T.CylinderGeometry(.102,.175,12,12),pos(s,5.32,5),1,1,1,0x968e7e)
+ if(i%7===0)solid()
+ install(poleMesh,pos(s,5.32,5),1,1,1,0x968e7e)
  for(let h of [7.65,9.13,10.48])install(geoBox,pos(s,5.32,h),2.15,.11,.115,0x545550,ang)
  for(let h of [.52,.88,1.24,1.60]){
-  let band=new T.CylinderGeometry(.17,.172,.17,10),v=band.attributes.position
-  for(let j=0;j<v.count;j++)v.setY(j,v.getY(j)+.68*v.getX(j))
-  install(band,pos(s,5.32,h),1,1,1,0xd0b239)
+  install(bandMesh,pos(s,5.32,h),1,1,1,0xd0b239)
  }
  for(let [v,h] of [[0,7.7],[.5,7.68],[0,9.45],[-.88,10.78],[.9,10.78],[0,10.78]]){
   install(cyl,pos(s,5.32+v,h-.12),.115,.31,.115,0x333431)
   if(i){
    let p=pos(s,5.32+v,h),q=pos(poles[i-1],5.32+v,h)
    let line=Array.from({length:13},(_,j)=>p.clone().lerp(q,j/12).add(new V(0,-.66*Math.sin(j*Math.PI/12),0)))
-   study.add(new T.Line(new T.BufferGeometry().setFromPoints(line),wireMat))
+   for(let j=1;j<line.length;j++)spans.push(line[j-1],line[j])
   }
  }
 }
 solid()
+study.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(spans),wireMat))
 const dome=new T.Mesh(new T.SphereGeometry(1400,32,16),new T.ShaderMaterial({
  side:T.BackSide,depthWrite:false,uniforms:shade,vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:`varying vec3 ray;uniform sampler2D grain;uniform float day,storm;
@@ -426,30 +444,28 @@ function reflectRoad(s){
  let normal=direction(s).multiplyScalar(-(road(s+4).y-road(s-4).y)/8)
  normal.y=1;normal.normalize()
  const surface=road(s),eye=camera.position.clone().sub(surface).reflect(normal).add(surface)
- mirrored.copy(camera);mirrored.position.copy(eye)
+ mirrored.copy(camera,false);mirrored.position.copy(eye)
  mirrored.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(normal)
  mirrored.lookAt(camera.getWorldDirection(new V()).reflect(normal).add(eye))
  let skip=study.children.filter(m=>m.visible&&(landscape.includes(m)||m.material?.uniforms?.damage||m.material===dirt))
  for(let m of skip)m.visible=false
- let riding=bike.visible;bike.visible=false
+ let riding=bike.visible,showBars=cockpit.visible;bike.visible=false;cockpit.visible=false
  renderer.setRenderTarget(reflection);renderer.render(scene,mirrored);renderer.setRenderTarget(null)
  for(let m of skip)m.visible=true
- bike.visible=riding
+ bike.visible=riding;cockpit.visible=showBars
 }
 function studyRender(s,day,storm){
- let can=s>=A&&s<=B,show=active&&can
+ let show=active
  $('after').classList.toggle('sel',show);$('before').classList.toggle('sel',!show)
- $('after').textContent=can?'擬真':'試段外'
- $('after').disabled=!can
+ $('before').setAttribute('aria-pressed',String(!show))
+ $('after').setAttribute('aria-pressed',String(show))
  $('lens').style.display=show?'':'none'
  $('stamp').textContent='台 4  '+(s/1000).toFixed(3)+' km'+'  '+Math.round(speed*3.6)+' km/h'
- $('rolling').textContent=cruise?'取消巡航':'巡航'
+ let go=state.done?'旅程':cruise||speed>.1?'■ 停止':'▶ 巡航前進'
+ if($('rolling').textContent!==go)$('rolling').textContent=go
+ $('rolling').classList.toggle('running',!state.done&&(cruise||speed>.1))
  $('shower').textContent=storm?'放晴':'下雨'
  study.visible=show;legacy.visible=!show;sky.visible=!show
- if(first){
-  camera.rotateX(-.101)
-  if(speed>0)camera.rotateZ(Math.sin(s*1.73)*.0014*speed/10)
- }
  if(!show){sun.position.set(-200,330,180);return}
  for(let m of clumps)m.visible=m.boundingSphere.distanceToPoint(camera.position)<(storm?150:280)
  selectRoad(s);dome.position.copy(camera.position)

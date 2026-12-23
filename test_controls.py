@@ -32,7 +32,7 @@ def check(browser, mobile):
             button.click()
 
     wait("active && first && study.visible && state.s===3028 && renderer.info.render.triangles>0")
-    assert page.evaluate("Math.abs(L-5772.37)<0.02 && B-A===530")
+    assert page.evaluate("Math.abs(L-5772.37)<0.02 && A===0 && B===L")
     print(size, page.title(), page.locator("#stamp").inner_text(), flush=True)
     if mobile:
         tap("rolling")
@@ -54,7 +54,7 @@ def check(browser, mobile):
     assert page.locator("#longmap").is_visible()
     tap("nav")
     tap("full")
-    wait("slot===fullSlot && state.s===0 && !study.visible && !first")
+    wait("slot===fullSlot && state.s===0 && study.visible && first")
     if mobile:
         # Hold a finger down on the throttle, then lift it.
         pos = page.locator("#gas").bounding_box()

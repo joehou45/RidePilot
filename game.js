@@ -69,6 +69,11 @@ for(let s=-18;s<L+15;s+=3){
  let t=s+3
  deck(s,t,-4.65,4.65,-.05,0xaaa696)
  deck(s,t,-3.85,3.85,0,0x50595d)
+ // Carry the opposing lanes under the traffic in the comparison view too.
+ deck(s,t,-11.25,-4.05,0,0x50595d)
+ deck(s,t,-4.36,-4.22,.018,0xffc253)
+ deck(s,t,-11,-10.86,.018,0xfff8da)
+ if(s%9===0)deck(s,t,-7.67,-7.53,.02,0xfffae6)
  deck(s,t,-3.53,-3.39,.018,0xffc253)
  deck(s,t,3.32,3.46,.018,0xfff8da)
  if(s%9===0)deck(s,t,-.07,.07,.02,0xfffae6)
@@ -157,6 +162,8 @@ for(let s=0;s<L;s+=6){
  }
  if(s%600===0)sign(s+55,5.3,'↑  石門水庫','#156354',3.8)
 }
+publish();flush()
+const stopStart=legacy.children.length
 const stops=[[0,'出發營地'],...O.poi.map(p=>[p[3],p[1]]).sort((a,b)=>a[0]-b[0]),[1800,'林間營地'],[3600,'山腳營地'],[5000,'旅行營地'],[L,'環湖路口']]
 for(let [s,label] of stops){
  sign(s+8,5.8,'P  '+label,'#236198',3.6)
@@ -170,6 +177,7 @@ for(let [s,label] of stops){
  }
 }
 publish();flush()
+const stopMeshes=legacy.children.slice(stopStart)
 const bike=new T.Group(),body=new T.Group();scene.add(bike);bike.add(body)
 function part(g,x,y,z,w,h,d,c,rx=0,rz=0){
  let m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,roughness:.67,flatShading:true}))
@@ -218,7 +226,7 @@ function save(){
 function load(key=slot){
  try{let d=JSON.parse(localStorage.getItem(key));if(d&&Number.isFinite(d.s)&&d.s>=0&&d.s<=L&&Array.isArray(d.log))return d}catch{}
 }
-function resetMotion(){speed=0;cruise=false;autoStop=null;side=1.65;keys={};wet=+state.rain}
+function resetMotion(){trafficReset(state.s);lean=0;speed=0;cruise=false;autoStop=null;side=1.65;keys={};wet=+state.rain}
 function near(){return stops.find(([s])=>Math.abs(state.s-s)<18)}
 function next(){return stops.find(([s])=>s>state.s+1)||stops.at(-1)}
 function cruiseToggle(){cruise=!cruise;autoStop=null;message(cruise?'巡航開啟 · 按 E 自動停靠下一站':'已解除巡航')}
@@ -257,10 +265,10 @@ function refresh(){
 }
 function menu(){
  show('旅程暫停',`<p>大溪 · ${slot===fullSlot?'全程':'擬真試騎'}　${km(state.s)} / ${km(L)}</p>
- <div class="row wrap"><button class="green" id="back">繼續試跑</button><button id="save">存檔</button><button id="restore">讀檔</button><button id="diary">日誌</button><button id="view">切換為${first?'追尾':'第一人稱'}</button><button id="studyStart">前往試驗段</button><button id="reset">全程重跑</button></div>
+ <div class="row wrap"><button class="green" id="back">繼續試跑</button><button id="save">存檔</button><button id="restore">讀檔</button><button id="diary">日誌</button><button id="view">切換為${first?'追尾':'第一人稱'}</button><button id="bars">車把：${cockpitOn?"顯示":"隱藏"}</button><button id="studyStart">康莊路試騎</button><button id="reset">全程重跑</button></div>
  <div id="result" class="sub"></div>
  <div class="row modes"><button class="${state.real?'green':''}" id="real">寫實環島</button><button class="${state.real?'':'green'}" id="easy">輕鬆觀光</button></div>
- <p>V 切換渲染，H 收合儀表。3.01–3.54 km 提供擬真測試，離開後沿用原版。按「全程」可從瑞安路二段出發，或讀取舊版全程存檔。試騎與全程分開存檔。W 加速，S 或空白鍵煞車，A／D 在南向車道內左右移動。彎道有轉向輔助。C 巡航，E 自動前往下一個能煞停的據點，再按可取消。點天氣按鈕可切換晴雨。</p>
+ <p>V 切換渲染，H 收合儀表。整條路線都可選擬真，按「原版」才會切回簡化場景。視角和車把獨立切換。車流、行人為模擬。按「全程起點」可從瑞安路二段出發，或讀取舊版全程存檔。試騎與全程分開存檔。W 加速，S 或空白鍵煞車，A／D 在南向車道內左右移動。彎道有轉向輔助。C 巡航，E 自動前往下一個能煞停的據點，再按可取消。點天氣按鈕可切換晴雨。</p>
  <p>寫實模式會消耗油量、水分、飽足與體力，數值偏低會減速。營地可過夜。這段短途測試使用加快的時間與消耗率。觀光模式免消耗。</p>
  <p class="hint warn">V1 早期測試 · 未查證機車通行與停車規定，支路不開放。請勿當作導航。存檔只留在目前瀏覽器，停靠會自動覆蓋存檔。</p>
  <button id="credits">資料來源與重建說明</button>`)
@@ -268,7 +276,7 @@ function menu(){
  action('restore',()=>{if(load()){state=load();resetMotion();resume();refresh();render();message('已返回上次存檔')}else $('result').textContent='沒有可用的存檔'})
  action('reset',()=>{show('重新出發？','<p>目前進度將重設，下次停靠會覆蓋舊檔。</p><button id="yes">從瑞安路出發</button> <button id="no">取消</button>');action('yes',()=>{beginFull(fresh())});action('no',menu)})
  action('real',()=>{state.real=true;menu()});action('easy',()=>{state.real=false;menu()})
- action('view',()=>{first=!first;resume()});action('diary',diary)
+ action('bars',()=>{cockpitOn=!cockpitOn;resume();render()});action('view',()=>{first=!first;resume();render()});action('diary',diary)
  action('credits',()=>{show('資料與授權',`<h3>道路和地物</h3><p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>。<a href="https://github.com/joehou45/RidePilot/blob/main/osm.json" target="_blank" rel="noopener">取得本版 OSM 衍生資料</a>。Geofabrik 台灣 2026-12-21 快照。保留南向中心線、沿線支路與 ${O.houses.length} 棟建築輪廓。便利商店及加油站位置採圖資，商品、外觀和服務均為模擬。</p><h3>高程</h3><p>此處使用了內政部地政司 2026 年版<a target="_blank" rel="noopener" href="https://data.gov.tw/dataset/178729">全臺灣20公尺網格數值地形模型DTM資料</a>，此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。<a target="_blank" rel="noopener" href="https://data.gov.tw/license">政府資料開放授權條款第1版</a>。桃園 12 幅 DEM，原始資料為 2021 年，經裁切、內插、平滑與橋段修正。下載欄有 DSM 標記，尚未獨立確認裸地分類。</p><p>車道寬度、植栽、營地、停靠區、天氣與建物高度均為模擬。無即時交通功能。Three.js r160 · MIT。</p><button id="return">返回</button>`);action('return',menu)})
 }
 function diary(){
@@ -337,6 +345,7 @@ onkeydown=e=>{
  if('wasdec'.includes(k)||k==='escape')e.preventDefault()
  if(e.repeat)return
  if(k==="v"){flip();return}
+ if(k==='b'){cockpitOn=!cockpitOn;render();return}
  if(k==="h"){hideDisplay();return}
  keys[k]=true
  if(k==='c')cruiseToggle();if(k==='e')dock();if(k==='escape')menu()
@@ -344,11 +353,12 @@ onkeydown=e=>{
 onkeyup=e=>keys[key(e.key)]=false
 onblur=()=>{keys={};if(speed>0&&!modal.open)menu()}
 document.querySelectorAll('[data-k]').forEach(el=>{
- el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);keys[el.dataset.k]=true;el.classList.add('pressed')}
+ el.onpointerdown=e=>{try{el.setPointerCapture(e.pointerId)}catch{} keys[el.dataset.k]=true;el.classList.add('pressed')}
  el.onlostpointercapture=el.onpointercancel=el.onpointerup=()=>{keys[el.dataset.k]=false;el.classList.remove('pressed')}
  el.oncontextmenu=e=>e.preventDefault()
 })
 function simulate(dt){
+ advanceTraffic(dt)
  elapsed+=dt
  wet=clamp(wet+dt*(state.rain?.48:-.032),0,1)
  if(state.done){cruise=false;autoStop=null;return}
@@ -358,16 +368,17 @@ function simulate(dt){
  let grade=(road(state.s+5).y-road(state.s-5).y)/10
  let limit=(state.real&&Math.min(state.water,state.energy,state.food)<20?9:16)-2*wet
  let target=autoStop?Math.min(12,Math.sqrt(5*Math.max(0,autoStop[0]-state.s))):keys.w?limit:cruise?11.5:0
- target=Math.min(target,limit)
+ target=Math.min(target,limit,followingSpeed())
  if(state.real&&state.fuel<=0)target=0
  let acc=clamp(3.9-grade*8,2,5)
  speed=keys.s?Math.max(0,speed-(7-3.4*wet)*dt):clamp(target,Math.max(0,speed-dt*(autoStop?4.4:1.7)),speed+acc*dt)
+ speed=Math.min(speed,safeSpeed(dt))
  let ds=Math.min(L-state.s,speed*dt)
  if(autoStop)ds=Math.min(ds,autoStop[0]-state.s)
  state.s+=ds;state.min+=ds*.055
  if(state.real){for(let [k,rate] of Object.entries({fuel:.011,energy:.014,food:.011,water:.014}))state[k]=Math.max(0,state[k]-ds*rate)}
  if(L-state.s<.05||(autoStop&&autoStop[0]-state.s<.05)){
- state.s=autoStop?autoStop[0]:L;state.done=state.s===L;resetMotion();log('抵達'+near()[1]);station()
+ state.s=autoStop?autoStop[0]:L;state.done=state.s===L;speed=0;keys={};cruise=false;autoStop=null;lean=0;log('抵達'+near()[1]);station()
  }
  lean=mix(lean,steer*.13+clamp(direction(state.s).cross(direction(state.s+10)).y*speed*.13,-.25,.25),1-Math.exp(-dt*6))
 }
@@ -376,11 +387,23 @@ function render(){
  let s=state.s,d=direction(s),p=pos(s,side,.04),yaw=Math.atan2(d.x,d.z),slope=Math.atan((road(s+2).y-road(s-2).y)/4)
  bike.position.copy(p);bike.rotation.set(-slope,yaw,0,'YXZ');body.rotation.z=lean;bike.visible=!first
  tail.material.emissive.setHex(keys.s?0xff2906:0x7d1100)
- let view=direction(s+1,13),portrait=innerWidth<innerHeight
- camera.position.copy(p).addScaledVector(view,first?.55:portrait?-7.8:-7.45)
- camera.position.y+=first?1.76:3.18
- let aim=pos(s+(first?16:13),side*.86,first?1.5:.68)
- camera.lookAt(aim);sky.position.copy(camera.position)
+ if(first){
+  // Road height at the actual eye station, with a locally filtered slope.
+  const eyeS=Math.min(s+.18,L),eye=pos(eyeS,side,1.39)
+  let dir=direction(eyeS+1.7,7)
+  let slope=(road(eyeS+5).y-road(eyeS-5).y)/10
+  let roll=clamp(lean*.31,-.065,.065)
+  camera.position.copy(eye)
+  camera.lookAt(eye.clone().add(dir))
+  camera.rotateX(Math.atan(slope)-.073)
+  camera.rotateZ(roll)
+ }else{
+  camera.position.copy(p).addScaledVector(direction(s+1,13),innerWidth<innerHeight?-7.8:-7.45)
+  camera.position.y+=3.18
+  camera.lookAt(pos(s+13,side*.86,.68))
+ }
+ sky.position.copy(camera.position)
+ drawTraffic(s);drawCockpit()
  let hour=state.min/60%24,day=clamp(Math.min(hour-5.5,18.7-hour),0,1),storm=state.rain
  fog.color.setHex(storm?0xbacbd2:0xfff2ce).lerp(new T.Color(0x253b55),1-day)
  sky.material.uniforms.zenith.value.setHex(storm?0x648096:0x60b9e1).lerp(new T.Color(0x091730),1-day)
@@ -397,8 +420,9 @@ function render(){
  studyRender(s,day,storm);renderer.render(scene,camera)
 }
 function resizeGame(){
+ bottomInset=parseFloat(getComputedStyle(document.body).getPropertyValue('--bot'))||0
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
- renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<800?1.35:1.6));renderer.setSize(innerWidth,innerHeight,false)
+ renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.12:1.6));renderer.setSize(innerWidth,innerHeight,false)
  for(let id of ['map','plot','rain'])resizeCanvas($(id))
  refresh();render()
 }
@@ -408,7 +432,7 @@ function animate(t){
  if(!modal.open){
  for(let i=0;i<4&&!modal.open;i++)simulate(dt/4)
  let frame=[state.s,state.min,first,keys.s,side,state.rain].join()
- if(state.rain||frame!==previousFrame||(!state.rain&&wet>0)){render();previousFrame=frame}
+ if(state.rain||frame!==previousFrame||wet>0||t-tick>100){render();previousFrame=frame}
  if(t-tick>100){refresh();tick=t}
  }
  requestAnimationFrame(animate)

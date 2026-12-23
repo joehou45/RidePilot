@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>RidePilot · 康莊路擬真試騎</title>
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>RidePilot · 台 4 線全程擬真騎乘</title>
 <style>
 *{box-sizing:border-box;touch-action:manipulation}body{margin:0;overflow:hidden;background:#d5e5dd;color:#16342f;font:14px system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;user-select:none;--edge:clamp(12px,2vw,32px);--dark:#102f2e;--mint:#b4f49d;--paper:#fffef3f5}button,a{color:inherit}button{font:inherit;font-weight:650;border:0;border-radius:14px;padding:11px 16px;cursor:pointer;background:#e9eee6;transition:filter .15s}button:hover{filter:brightness(1.08)}button:active,.pressed{filter:brightness(.82)!important}button:focus-visible{outline:3px solid #ff8451}#scene,#rain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#rain{opacity:0}.panel{background:var(--paper);box-shadow:0 4px 26px #102f2e21;border-radius:20px}.dark{background:#0f2d2df5;color:#fffef2}.green{background:var(--mint);color:#112f2c}.row{display:flex;gap:10px;align-items:center}.spread{justify-content:space-between}header,footer{position:fixed;left:var(--edge);right:var(--edge);display:flex;justify-content:space-between;pointer-events:none}header>* ,footer>*{pointer-events:auto}header{top:var(--edge);align-items:start}footer{bottom:calc(26px + env(safe-area-inset-bottom));align-items:end}.brand{font:italic 900 23px Arial,sans-serif;letter-spacing:-1px}.route{width:292px;padding:15px 19px}.tag{font-size:11px;letter-spacing:1px;font-weight:750;color:#53716b}.route strong{display:block;font-size:21px;margin:11px 0 4px}.sub{font-size:12px;color:#57706b}.road{background:#206caa;color:white;display:inline-block;min-width:26px;text-align:center;border-radius:7px 7px 12px 12px;font:700 19px Arial;padding:3px 6px;margin-right:7px}.tools{display:flex;align-items:end;flex-direction:column;gap:12px}.actions{padding:6px 8px 6px 15px;gap:4px}.actions button{padding:8px 12px;background:#ffffff19}.actions b{font-size:15px;margin-right:8px;font-variant-numeric:tabular-nums}
 #mini{padding:0;overflow:hidden;width:174px;display:block;text-align:left}#map{display:block;width:100%;height:147px}#mini div{padding:10px 13px;font-size:13px}#gauge{width:224px;padding:17px 20px}.big{font:800 54px/1 Arial;letter-spacing:-3px}.unit{font-size:12px;color:#b4cdc2}.tick{margin:10px 0 14px;background:#3e5854;height:6px;mask:repeating-linear-gradient(to right,#000 0 4%,transparent 4% 5%)}#speedbar{height:100%;background:var(--mint)}.stats{font-size:12px;color:#cff3e2}.stats b{color:white}#control{padding:6px;gap:5px}#control button{background:#ffffff19;color:white}#control .on,.actions .on{background:var(--mint);color:#16342f}#control #gas{background:var(--mint);color:var(--dark)}#control #brake{background:#fc935e;color:#222}#control button[data-k]{touch-action:none;min-height:47px;font-size:17px}#profile{position:fixed;left:50%;transform:translateX(-50%);bottom:28px;width:min(32vw,440px);padding:12px 18px}#plot{width:100%;height:39px;display:block}.legal{position:fixed;bottom:3px;left:var(--edge);font-size:10px;color:white;text-shadow:0 1px 4px black;background:#102f2e99;padding:2px 6px;border-radius:5px}.legal a{text-decoration:none}#tip{position:fixed;top:23%;left:50%;transform:translateX(-50%);padding:10px 17px;text-align:center;border-radius:24px;font-size:13px;max-width:45vw;width:max-content;box-shadow:0 3px 13px #192e2d24}#tip:empty{display:none}dialog{width:min(460px,94vw);max-height:88dvh;padding:22px;border:0;color:inherit;border-radius:23px;background:#fafaf1}dialog::backdrop{background:#0a23275e;backdrop-filter:blur(3px)}h2{margin:0;font-size:21px}h3{font-size:15px;margin:19px 0 6px}p{line-height:1.65;margin:10px 0}.wrap{flex-wrap:wrap;gap:7px}.logline{border-top:1px solid #d6dfd7;font-size:13px;padding:9px 0}#details{font-size:13px}#details a{text-decoration:underline}#details button{font-size:14px}#longmap{width:100%;height:33vh;border-radius:12px;margin-top:12px}.close{padding:6px 12px;font-size:19px}#leftpad{display:none}.keys{font-size:11px;opacity:.72}.modes{margin-top:12px}.modes button{flex:1;padding:10px 6px}.hint{background:#e0efdb;border-radius:12px;padding:11px}.warn{background:#ffdfbf}
@@ -32,10 +32,57 @@ body.clean .legal{background:transparent;font-size:10px}
 @media(max-width:390px){body.clean #rec{letter-spacing:0;gap:4px;left:6px}#rec button{padding:8px 6px}}
 @media(max-width:365px){body:not(.clean) #review button{padding:6px 5px}body.clean #rec{gap:3px;font-size:9px}}
 @media(max-width:1050px) and (min-width:981px){body:not(.clean) #review button{padding:6px}}
+body{--bot:env(safe-area-inset-bottom,0px);--top:env(safe-area-inset-top,0px);--left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px)}
+#rec,footer,header{z-index:4}
+#review{top:calc(12px + var(--top));z-index:5}
+#tip{pointer-events:none}
+body.clean #rec{bottom:calc(34px + var(--bot));left:calc(16px + var(--left));background:#101c20a3;padding:6px 7px;border-radius:14px}
+#control #cruise.on{background:#b4f49d;color:#142b25}
+#rec #rolling{background:#b4f49d;color:#142b25;font-weight:800;touch-action:manipulation}
+#rec #rolling.running{background:#ffac73}
+#rec #rolling{min-height:46px;font-size:15px;border-radius:10px;padding:10px 16px}
+#rec button,#review button,#control button{-webkit-touch-callout:none;-webkit-user-select:none}
+.legal{bottom:calc(var(--bot) + 3px);left:calc(var(--left) + 10px);z-index:3}
+header,footer{left:calc(var(--edge) + var(--left));right:calc(var(--edge) + var(--right))}
+header{top:calc(var(--edge) + var(--top))}
+@media(pointer:coarse),(max-width:780px){
+ body.clean #rec{left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - var(--left) - var(--right) - 14px);gap:7px}
+ #review button{min-height:42px;padding:7px 9px}
+ #rec button{min-height:44px}
+ #rec #rolling{min-width:126px}
+ .legal{font-size:9px}
+}
+@media(max-width:580px){
+ body.clean #rec{flex-wrap:wrap;justify-content:center;width:290px;gap:5px 9px;bottom:calc(28px + var(--bot));font-size:12px}
+ #stamp{min-width:78%;text-align:left}#rec i{margin-left:10px}
+ #review button{font-size:12px;padding:6px}
+ body:not(.clean) #review{top:calc(103px + var(--top));left:10px;transform:none}
+ #gauge,#profile{bottom:calc(98px + var(--bot))}
+ .legal{font-size:8px}
+}
+@media(max-height:520px) and (min-width:581px){
+ body.clean #rec{bottom:calc(21px + var(--bot));padding:3px 6px}
+ #rec #rolling{padding:5px 12px;min-height:42px}
+ body:not(.clean) #review{top:calc(57px + var(--top));left:50%;transform:translateX(-50%)}
+ body:not(.clean) #gauge{left:calc(var(--left) + 10px);bottom:calc(26px + var(--bot))}
+ #control{margin-left:auto}
+}
+@media(max-width:365px){body:not(.clean) #review button{font-size:11px;padding:4px}#review button{font-size:11px;padding:4px}#rec #rolling{min-width:110px}}
+@media(min-width:781px) and (min-height:521px){
+ body.clean #rec{transform:none;left:calc(16px + var(--left));flex-wrap:wrap;justify-content:center;width:290px;gap:6px;font-size:12px}
+ #stamp{min-width:76%}
+}
+@media(min-width:581px) and (max-height:520px){
+ body.clean #rec{left:auto;right:calc(8px + var(--right));transform:none;gap:4px}
+ #rec i{display:none}
+ #stamp{position:fixed;bottom:calc(26px + var(--bot));left:calc(10px + var(--left));background:#101c20ae;border-radius:10px;padding:9px;font-size:11px}
+ #rec button{padding:5px 8px}
+ #rec #rolling{min-width:110px;font-size:14px}
+}
 </style>
 <body class="clean"><canvas id="scene"></canvas><canvas id="rain"></canvas>
-<div id="lens"></div><div id="review"><button id="before">原版</button><button id="after" class="sel">擬真</button><button id="again">回試段</button><button id="full">全程</button><button id="clean">儀表</button></div>
-<div id="rec"><i></i><span id="stamp"></span><button id="rolling">巡航</button><button id="hold">暫停</button><button id="shower">下雨</button></div>
+<div id="lens"></div><div id="review"><button id="before">原版</button><button id="after" class="sel">擬真</button><button id="again">試騎起點</button><button id="full">全程起點</button><button id="clean">儀表</button></div>
+<div id="rec"><i></i><span id="stamp"></span><button id="rolling">▶ 巡航前進</button><button id="hold">暫停</button><button id="shower">下雨</button></div>
 <header><div class="panel route"><div class="row spread"><div class="row brand"><svg width="32" height="26" viewBox="0 0 35 27"><path d="M0 24L12 3 19 15 24 7 35 24Z" fill="#286558"/><path d="M9 25L18 18 13 15 16 10 16 14 24 18 16 25" fill="#fffef3"/><circle cx="28" cy="4" r="3.5" fill="coral"/></svg>RidePilot</div><span class="tag">大溪 · 試跑 01</span></div><strong><span class="road">4</span><span id="street">瑞安路二段</span></strong><div class="sub">石門水庫方向 ・ 終點為環湖路口</div></div>
 <div class="tools"><div class="row actions dark panel"><b id="time"></b><button id="weather" aria-label="切換晴雨"></button><button id="hidetoggle" aria-label="收合儀表">簡</button><button id="pause" aria-label="暫停與旅程選單">☰ 旅程</button></div>
 <button class="panel" id="mini"><canvas id="map"></canvas><div class="row spread"><span id="remain"></span><span>⤢</span></div></button></div></header>
@@ -45,4 +92,4 @@ body.clean .legal{background:transparent;font-size:10px}
 <div class="row panel dark" id="control"><div id="leftpad"><button data-k="a">◀</button><button data-k="d">▶</button></div><button id="cruise">巡航 <span class="keys">C</span></button><button id="stop">停靠 <span class="keys">E</span></button><button id="brake" data-k="s">煞車 <span class="keys">S</span></button><button id="gas" data-k="w">加速 <span class="keys">W</span></button></div></footer>
 <div class="legal"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://data.gov.tw/dataset/178729" target="_blank" rel="noopener">內政部地政司 2026</a> · 模擬試跑，通行待核</div>
 <dialog id="modal"><div class="row spread"><h2 id="title"></h2><button class="close" id="close" aria-label="繼續">×</button></div><div id="details"></div></dialog>
-<script src="three.js"></script><script src="data.js"></script><script src="game.js"></script><script src="study.js"></script></html>
+<script src="three.js"></script><script src="data.js"></script><script src="game.js"></script><script src="traffic.js"></script><script src="study.js"></script></html>
