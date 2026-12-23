@@ -93,25 +93,42 @@ function traffic(x,z,dt){
    if(Math.hypot(...point(e,d).map((v,i)=>v-(i?z:x)))<20)continue
    c.edge=e;c.s=d;c.initial=true
   }
-  let e=c.edge,step=dt*(c.scooter?5.4:7.4)
-  if(c.s+step>=e.len){
+  let e=c.edge,step=dt*(c.scooter?5.4:7.4),s=c.s+step
+  if(s>=e.len){
+   s-=e.len
    let opts=options(e).filter(trafficRoad)
    if(!opts.length){c.edge=null;c.node.visible=false;continue}
-   c.edge=e=opts.sort((a,b)=>Math.abs(turn(e,a))-Math.abs(turn(e,b)))[0];c.s=0
+   e=opts.sort((a,b)=>Math.abs(turn(e,a))-Math.abs(turn(e,b)))[0]
   }
-  let s=Math.min(e.len,c.s+step),[a,b]=point(e,s,lane(e))
+  s=Math.min(e.len,s)
+  let [a,b]=point(e,s,lane(e))
   let dx=a-x,dz=b-z
-  let clear=(Math.abs(dx*e.dx+dz*e.dz)>(c.scooter?2.4:3.55)||Math.abs(dx*e.dz-dz*e.dx)>(c.scooter?1.04:1.55))&&
-   !pedestrianNear(a,b,2.95)&&vehicles.every(v=>v===c||!v.node.visible||
-    Math.hypot(a-v.node.position.x,b-v.node.position.z)>5.8||
-    (Math.abs(e.dx*v.edge.dx+e.dz*v.edge.dz)>.96&&Math.abs((a-v.node.position.x)*e.dz-(b-v.node.position.z)*e.dx)>2.45))
+  function separated(u,v,length,width){
+   return Math.abs(u*e.dx+v*e.dz)>length||Math.abs(u*e.dz-v*e.dx)>width
+  }
+  // A walker on the sidewalk must not stop both directions of traffic.
+  // Keep a vehicle on its original edge until there is room to enter the next one.
+  let clear=separated(dx,dz,c.scooter?2.4:3.55,c.scooter?1.04:1.55)&&
+   walkers.every(p=>!p.e||separated(a-p.x,b-p.z,3.2,c.scooter?1.06:1.56))&&
+   vehicles.every(v=>{
+    if(v===c||!v.node.visible)return true
+    let q=v.node.position,r=c.node.position
+    let gap=Math.hypot(a-q.x,b-q.z)
+    if(gap>5.8)return true
+    if(Math.abs(e.dx*v.edge.dx+e.dz*v.edge.dz)>.96&&separated(a-q.x,b-q.z,5.8,2.45))return true
+    // Permit a leading vehicle already clearing a junction to move away.
+    return c.node.visible&&gap>4.65&&gap>Math.hypot(r.x-q.x,r.z-q.z)
+   })
   if(!clear){
    c.stalled=(c.stalled||0)+dt
-   if(!c.node.visible||c.stalled>7&&Math.hypot(dx,dz)>22){c.edge=null;c.node.visible=false;c.stalled=0}
+   // Bound intersection deadlocks. Never recycle a vehicle alongside the rider.
+   if(!c.node.visible||c.stalled>8+c.i*.23&&Math.hypot(c.node.position.x-x,c.node.position.z-z)>5.8){
+    c.edge=null;c.node.visible=false;c.stalled=0
+   }
    continue
   }
   c.stalled=0
-  c.s=s;c.node.position.set(a,streetLevel(e,c.s)+.033,b)
+  c.edge=e;c.s=s;c.node.position.set(a,streetLevel(e,c.s)+.033,b)
   let from=Math.max(0,c.s-1.35),to=Math.min(e.len,c.s+1.35)
   c.node.rotation.set(-Math.atan2(streetLevel(e,to)-streetLevel(e,from),to-from),Math.PI/2-e.angle,0,'YXZ')
   c.node.visible=true
