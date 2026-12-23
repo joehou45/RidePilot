@@ -153,4 +153,8 @@ window.onpagehide=saveTrip
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&ride)stop()})
 window.onload=()=>{if(!ride&&!zoomed)fit()}
 refreshMap();fit();requestAnimationFrame(frame)
-if(new URLSearchParams(location.search).has('driftway'))startDrift()
+{
+ let mode=new URLSearchParams(location.search).get('driftway')
+ if(mode==='city')showRide(true,true)
+ else if(mode!==null)startDrift()
+}

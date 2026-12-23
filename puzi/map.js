@@ -163,7 +163,7 @@ function refreshMap(){
  }
  $('start').textContent=target?'導航巡航　→':'巡航出發　→'
  $('enter').textContent=target?'返回騎乘':'自由騎乘'
- $('dwStart').lastElementChild.textContent=target?'開車導航　→':'開車探索朴子　→'
+ $('dwStart').lastElementChild.textContent=target?'開車導航　→':'朴子大獎賽　→'
  $('cancel').hidden=!target
  $('visit').hidden=!target?.school
  if(target?.school){

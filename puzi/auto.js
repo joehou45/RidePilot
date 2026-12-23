@@ -21,8 +21,10 @@ function driftMode(active){
  if(jetMesh)jetMesh.visible=false
  if(!active)dwEngine?.update()
 }
+// A chosen destination keeps the navigated city drive. Otherwise Driftway opens the Grand Prix.
 function startDrift(){
- showRide(true,true)
+ if(target)showRide(true,true)
+ else GP.open()
 }
 function dwHome(){
  stop();clearDriver();resetView()

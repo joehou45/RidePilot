@@ -25,7 +25,7 @@ def check(browser, phone):
         else:
             node.click()
 
-    res = page.goto(url+'?driftway=1',timeout=90000)
+    res = page.goto(url+'?driftway=city',timeout=90000)
     assert res.body()==source.read_bytes()
     wait("mode==='auto'&&km>.002&&carModel.root.visible")
     print('Start',phone,ev('[links.length,current.name,dw.kind,km,speed]'))

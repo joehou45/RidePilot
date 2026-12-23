@@ -1,0 +1,104 @@
+#gp{--hot:#ff4a1c;--gold:#ffc04d;--cream:#f7efe0;--ink:#0b0f12;--jade:#4fd6b0;--gx:max(clamp(16px,3.4vw,56px),env(safe-area-inset-left));--gy:max(clamp(14px,3.2vh,40px),env(safe-area-inset-top));--gb:max(clamp(14px,3.2vh,40px),env(safe-area-inset-bottom));position:fixed;inset:0;z-index:50;background:#07090b;color:var(--cream);font:500 16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;user-select:none;-webkit-user-select:none;overflow:hidden}
+#gp *{box-sizing:border-box}
+#gp canvas{display:block}
+#gpView{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#gp>section{position:absolute;inset:0;display:none}
+#gp h1,#gp h2,#gp h3,#gp p,#gp ol{margin:0;padding:0}
+#gp h1,#gp h2{font-family:"GP Han","Noto Sans TC",sans-serif;font-weight:900;overflow:visible;white-space:normal;letter-spacing:.02em}
+#gp button{font:700 17px/1 "GP Han","Noto Sans TC",sans-serif;color:var(--cream);background:#0b0f12b8;border:0;border-radius:3px;min-height:46px;padding:0 20px;cursor:pointer;transition:background .12s,color .12s,transform .12s}
+#gp button:hover{background:#f7efe0;color:var(--ink);filter:none}
+#gp button:active{transform:translateY(1px)}
+#gp button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#gp button.gpHot{background:var(--hot);color:#fff}
+#gp button.gpHot:hover{background:#fff;color:var(--hot)}
+#gp button:disabled{opacity:.42;cursor:default}
+.gpMark{font:italic 800 24px/1 "GP Display",sans-serif;letter-spacing:.05em;display:flex;align-items:center;gap:26px}
+.gpMark i{width:7px;height:20px;transform:skew(-20deg);background:var(--hot);box-shadow:11px 0 var(--cream)}
+#gp header{position:absolute;top:var(--gy);left:var(--gx);right:var(--gx);display:flex;align-items:center;gap:20px}
+#gp header h2{font-size:clamp(22px,3vw,34px);flex:1}
+.gpCash{font:italic 700 26px/1 "GP Display",sans-serif;color:var(--gold)}
+#gpShade{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}
+[data-screen=home] #gpShade{opacity:1;background:linear-gradient(90deg,#05080bd9,#05080b66 34%,transparent 58%)}
+[data-screen=events] #gpShade,[data-screen=options] #gpShade{opacity:1;background:#05080bc4}
+[data-screen=garage] #gpShade{opacity:1;background:linear-gradient(90deg,#05080bc9,transparent 32%,transparent 70%,#05080bc9)}
+[data-screen=stop] #gpShade,[data-screen=end] #gpShade{opacity:1;background:linear-gradient(90deg,#05080be8,#05080b8c 45%,transparent 75%)}
+[data-screen=load] #gpLoad,[data-screen=home] #gpHome,[data-screen=events] #gpEvents,[data-screen=garage] #gpGarage,[data-screen=hud] #gpHud,[data-screen=stop] #gpStop,[data-screen=end] #gpEnd,[data-screen=options] #gpOptions,[data-screen=photo] #gpPhoto{display:block!important}
+#gpLoad{background:#080b0e;padding:var(--gy) var(--gx)}
+#gpLoad h1{position:absolute;left:var(--gx);bottom:calc(var(--gb) + 74px);font-size:clamp(44px,9vw,124px);line-height:1}
+#gpLoad p{position:absolute;left:var(--gx);right:var(--gx);bottom:calc(var(--gb) + 30px);max-width:44em;color:#c9c0b0}
+#gpBar{position:absolute;left:0;right:0;bottom:0;height:5px;background:#ffffff14}#gpBar i{display:block;height:100%;width:0;background:var(--hot);transition:width .25s}
+#gpHome{padding:var(--gy) var(--gx)}#gpHome .gpBrand,#gpSpec{text-shadow:0 1px 12px #000b}
+.gpBrand h1{font-size:clamp(52px,min(9.5vw,17vh),142px)!important;line-height:1.02;margin-top:min(5vh,44px)!important}
+.gpBrand p{margin-top:12px!important;color:#ded5c4;font-size:18px}
+#gpMenu{position:absolute;left:var(--gx);bottom:var(--gb);display:flex;flex-wrap:wrap;gap:8px;right:var(--gx)}
+#gpMenu button{min-height:54px;font-size:19px;min-width:104px}#gpMenu .gpHot{min-width:190px;font-size:24px}
+#gpCards{position:absolute;left:var(--gx);right:var(--gx);top:calc(var(--gy) + 70px);bottom:calc(var(--gb) + 78px);display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(10px,1.4vw,22px)}
+#gp .gpCard{position:relative;display:block;text-align:left;padding:clamp(14px,1.6vw,26px);height:100%;min-height:0;overflow:hidden;white-space:normal;color:var(--cream);background:var(--sky);filter:brightness(.58) saturate(.85)}
+#gp .gpCard:hover{color:var(--cream);background:var(--sky);filter:brightness(.8)}
+#gp .gpCard.on{filter:none;box-shadow:inset 0 0 0 3px var(--cream)}
+.gpCard svg{position:absolute;right:4%;top:6%;width:74%;height:52%;overflow:visible}
+.gpCard path{fill:none;stroke:var(--cream);stroke-width:3;vector-effect:non-scaling-stroke;stroke-linejoin:round}.gpCard circle{fill:var(--hot)}
+.gpCard div{position:absolute;left:clamp(14px,1.6vw,26px);right:clamp(14px,1.6vw,26px);bottom:clamp(12px,1.6vw,24px)}
+.gpCard strong{display:block;font:900 clamp(24px,2.7vw,42px)/1.1 "GP Han","Noto Sans TC",sans-serif}
+.gpCard em{font:italic 700 16px/1.2 "GP Display",sans-serif;letter-spacing:.06em;color:#f7efe0c4}
+.gpCard p{font-size:14px;font-weight:500;line-height:1.55;margin-top:8px!important}
+.gpCard span{display:flex;gap:14px;font:italic 700 18px/1.2 "GP Display",sans-serif;margin-top:10px}
+.gpMedal{color:#8c8577}.gpMedal[data-m="1"]{color:#d08a55}.gpMedal[data-m="2"]{color:#d8dee2}.gpMedal[data-m="3"]{color:var(--gold)}
+#gp footer{position:absolute;left:var(--gx);right:var(--gx);bottom:var(--gb);display:flex;gap:14px;align-items:center}
+#gpEvents footer .gpHot{margin-left:auto;min-width:200px;min-height:56px;font-size:24px}
+.gpSeg{display:flex;background:#0b0f12b8;border-radius:3px}
+#gp .gpSeg button{background:none;padding:0 16px;font-size:16px}#gp .gpSeg button.on{background:var(--cream);color:var(--ink)}
+#gpSpec{position:absolute;left:var(--gx);top:calc(var(--gy) + 84px);width:min(330px,38vw)}
+#gpMaker{font:italic 700 18px "GP Display",sans-serif;color:var(--gold);letter-spacing:.06em}
+#gpSpec h1{font-size:clamp(40px,5.4vw,78px);line-height:1.05}#gpKind,#gpNote{color:#ddd4c3;font-size:15px}
+#gpStats{margin:18px 0;display:grid;gap:9px}
+#gpStats div{display:grid;grid-template-columns:44px 1fr;align-items:center;font-size:14px}#gpStats i{height:6px;background:linear-gradient(90deg,var(--cream) var(--v),#ffffff26 var(--v))}
+#gpTune{position:absolute;right:var(--gx);top:calc(var(--gy) + 84px);width:min(342px,40vw);padding:16px;background:#070a0dc4}
+#gpTune h3{font-size:14px;font-weight:700;margin:14px 0 8px!important;color:#ddd4c3}#gpTune h3:first-child{margin-top:0!important}
+#gpPaint{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}#gp #gpPaint button{min-height:0;padding:0;aspect-ratio:1;border-radius:50%;background:var(--c)}#gpPaint .on{box-shadow:0 0 0 2px #0b0f12,0 0 0 4px var(--cream)}
+#gp #gpStyle button{padding:0 11px;font-size:14px;min-height:40px;flex:1}
+#gpUp{display:grid;gap:6px}#gp #gpUp button{display:flex;justify-content:space-between;align-items:center;font-size:15px;min-height:42px;padding:0 14px}#gpUp b{font:italic 700 17px "GP Display",sans-serif;color:var(--gold)}#gp #gpUp button:hover b{color:inherit}
+#gpGarage footer{justify-content:center}#gpPrev,#gpNext{font-size:28px!important}#gpPick{min-width:230px;min-height:56px!important;font-size:21px!important}
+#gpHud{pointer-events:none;text-shadow:0 1px 8px #000a}
+#gpHud button,#gpSteer{pointer-events:auto}
+#gpPlace{position:absolute;left:var(--gx);top:var(--gy);font:italic 800 clamp(64px,8.6vw,118px)/.8 "GP Display",sans-serif;display:flex;align-items:flex-end;gap:6px}
+#gpPlace span{font-size:.36em;line-height:1;color:#f7efe0b8}
+#gpBoard{list-style:none;position:absolute;left:var(--gx);top:calc(var(--gy) + clamp(70px,8.6vw,112px));font-size:14px;width:208px}
+#gpBoard li{display:grid;grid-template-columns:22px 1fr auto;padding:3px 8px;background:#0b0f1296;margin-bottom:2px;line-height:1.45}#gpBoard li.me{background:var(--hot);color:#fff}#gpBoard b{font:italic 700 16px/1.3 "GP Display",sans-serif}#gpBoard span{white-space:nowrap;overflow:hidden}
+#gpTimes{position:absolute;right:calc(var(--gx) + 178px);top:var(--gy);text-align:right;font:italic 700 21px/1.18 "GP Display",sans-serif;font-variant-numeric:tabular-nums}
+#gpClock{font-size:40px;line-height:1}#gpBest{color:var(--gold)}
+#gpMini{position:absolute;right:var(--gx);top:var(--gy);width:160px;height:160px}
+#gpDial{position:absolute;right:calc(var(--gx) - 10px);bottom:calc(var(--gb) - 8px);width:clamp(210px,23vw,320px);aspect-ratio:1.18}
+#gpSay{position:absolute;left:0;right:0;top:21%;text-align:center;font:900 clamp(30px,4.8vw,64px)/1.1 "GP Han","Noto Sans TC",sans-serif}
+#gpSay.big{font:italic 800 clamp(120px,22vw,280px)/.9 "GP Display","GP Han",sans-serif;top:16%}
+#gpSay.pop{animation:gpPop .32s cubic-bezier(.2,1.5,.4,1)}@keyframes gpPop{from{transform:scale(1.5);opacity:0}}
+#gpSay small{display:block;font:italic 700 .5em/1.4 "GP Display","GP Han",sans-serif;color:var(--gold)}
+#gpStyleScore{position:absolute;left:50%;bottom:calc(var(--gb) + 26px);transform:translateX(-50%);text-align:center;font:italic 800 clamp(40px,5vw,66px)/.95 "GP Display",sans-serif}#gpStyleScore span{display:block;font:900 17px/1.5 "GP Han",sans-serif;color:var(--gold)}
+#gp #gpPause{position:absolute;left:50%;top:var(--gy);transform:translateX(-50%);min-width:46px;padding:0}
+#gp #gpSkip{position:absolute;right:var(--gx);bottom:var(--gb);display:none}.gpIntro #gpSkip{display:block!important}.gpIntro #gpDial,.gpIntro #gpPlace,.gpIntro #gpBoard,.gpIntro #gpMini,.gpIntro #gpTimes,.gpIntro #gpTouch,.gpIntro #gpPause{visibility:hidden}
+#gpTouch{display:none}
+#gpStop,#gpEnd{padding:var(--gy) var(--gx);overflow:auto}
+#gpStop h2{font-size:clamp(40px,6vw,76px);margin-bottom:2vh!important}#gpStop button{display:block;min-width:230px;margin-bottom:8px;text-align:left}#gpKeys{color:#cfc6b5;font-size:14px;margin-top:18px!important}
+#gpEnd small{font-size:16px;color:#ddd4c3}#gpEnd h1{font-size:clamp(46px,8vw,116px);line-height:1.08}#gpEndLine{font:italic 700 26px/1.3 "GP Display","GP Han",sans-serif;color:var(--gold)}
+#gpEndBoard{list-style:none;margin:2vh 0!important;width:min(440px,100%)}#gpEndBoard li{display:grid;grid-template-columns:34px 1fr auto;padding:4px 10px;background:#0b0f12a8;margin-bottom:2px;font-size:15px}#gpEndBoard li.me{background:var(--hot)}#gpEndBoard b{font:italic 700 18px/1.3 "GP Display",sans-serif}
+#gpPay{font-size:17px;margin-bottom:2vh}.gpRow{display:flex;gap:10px}
+#gpOpt{position:absolute;left:var(--gx);top:calc(var(--gy) + 74px);bottom:var(--gb);width:min(640px,calc(100% - 2*var(--gx)));overflow:auto}
+#gpOpt label,#gpOpt>div{display:flex;align-items:center;justify-content:space-between;min-height:58px;border-bottom:1px solid #ffffff1f;gap:16px}#gpOpt input{width:46%;accent-color:var(--hot);padding:0;background:none;border:0}
+#gpPhoto{pointer-events:none}#gpPhoto button{pointer-events:auto}#gpPhoto p{position:absolute;left:var(--gx);top:var(--gy);text-shadow:0 1px 6px #000}#gpPhoto .gpHot{position:absolute;right:var(--gx);bottom:var(--gb)}#gpPhoto [data-act=unphoto]{position:absolute;left:var(--gx);bottom:var(--gb)}
+.gpTouchOn #gpTouch{display:block!important}
+.gpTouchOn #gpSteer{position:absolute;left:var(--gx);bottom:var(--gb);width:min(40vw,270px);height:84px;border-radius:44px;background:#0b0f128c;box-shadow:inset 0 0 0 2px #f7efe03d;touch-action:none}
+#gpSteer i{position:absolute;left:calc(50% - 36px + var(--s,0)*(50% - 40px));top:6px;width:72px;height:72px;border-radius:50%;background:var(--cream)}
+#gp #gpTouch button{position:absolute;touch-action:none;border-radius:50%;width:76px;height:76px;padding:0;font-size:16px}#gp #gpTouch [data-k=hand]{right:var(--gx);bottom:var(--gb);width:94px;height:94px;background:var(--hot);color:#fff;font-size:19px}#gp #gpTouch [data-k=nos]{right:calc(var(--gx) + 12px);bottom:calc(var(--gb) + 106px);background:#1d8cd6d9}#gp #gpTouch [data-k=brake]{right:calc(var(--gx) + 104px);bottom:calc(var(--gb) + 4px)}#gp #gpTouch .down{filter:brightness(1.5)}
+.gpTouchOn #gpDial{right:auto;left:calc(var(--gx) - 12px);bottom:calc(var(--gb) + 88px);width:166px}.gpTouchOn #gpStyleScore{bottom:auto;top:35%}.gpTouchOn #gpBoard{display:none}
+@media(max-width:760px){
+ #gpCards{grid-template-columns:1fr;overflow:auto;bottom:calc(var(--gb) + 176px);gap:8px}#gp .gpCard{height:auto;min-height:128px}.gpCard svg{width:32%;height:76%;top:12%}.gpCard p{display:none}.gpCard div{right:36%}
+ #gpEvents footer{flex-wrap:wrap;gap:8px}#gpEvents footer .gpSeg{width:100%}#gp .gpSeg button{flex:1;padding:0 6px}#gpEvents footer .gpHot{width:100%}
+ #gpSpec{width:auto;right:var(--gx);top:calc(var(--gy) + 56px)}#gpSpec h1{font-size:36px}#gpStats,#gpNote{display:none}#gpTune{left:var(--gx);width:auto;top:auto;bottom:calc(var(--gb) + 72px)}
+ #gpUp{grid-template-columns:repeat(3,1fr)}#gp #gpUp button{flex-direction:column;justify-content:center;gap:4px;min-height:54px;padding:4px;font-size:13px}
+ #gpMenu button{min-width:0;flex:1 1 40%}#gpMenu .gpHot{flex-basis:100%}
+ [data-screen=garage] #gpShade{background:linear-gradient(0deg,#05080be6 30%,transparent 48%,transparent 80%,#05080bb0)}[data-screen=home] #gpShade{background:linear-gradient(0deg,#05080bd0,transparent 40%,transparent 60%,#05080ba0)}
+ #gpMini{width:104px;height:104px}#gpTimes{right:calc(var(--gx) + 110px);font-size:15px}#gpClock{font-size:25px}#gp #gpPause{left:auto;right:var(--gx);top:calc(var(--gy) + 110px);transform:none}
+ .gpTouchOn #gpSteer{width:44vw}
+}
+@media(max-height:520px){.gpBrand h1{font-size:15vh!important;margin-top:2vh!important}.gpBrand p{display:none}#gpMenu button{min-height:44px}#gpCards{top:calc(var(--gy) + 52px);bottom:calc(var(--gb) + 60px)}.gpCard p{display:none}#gpMini{width:110px;height:110px}#gpTimes{right:calc(var(--gx) + 118px);font-size:16px}#gpClock{font-size:26px}#gpSpec,#gpTune{top:calc(var(--gy) + 54px)}#gpNote,#gpStats{display:none}#gpTune h3{margin:6px 0 4px!important}#gp #gpUp button{min-height:32px}#gpGarage footer{justify-content:flex-start}#gpEndBoard{max-height:34vh;overflow:auto}#gpEnd h1{font-size:40px}.gpTouchOn #gpStyleScore{top:26%;font-size:34px}}
+@media(prefers-reduced-motion:reduce){#gpSay.pop{animation:none}}
