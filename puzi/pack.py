@@ -9,7 +9,7 @@ def pack_city():
     noise=part(study,'let sr=','const grit=')+part(study,'function crown','const trees=')
     scene=read('puzi/world.js').replace('/*GRAIN*/',noise).replace('/*COCKPIT*/',props)
     source='const city='+read('docs/puzi/streets.json')+',dem='+read('docs/puzi/terrain.json')+';'
-    code=[read('three.js'),source,read('puzi/network.js'),read('puzi/map.js'),scene,read('puzi/app.js')]
+    code=[read('three.js'),source,read('puzi/network.js'),read('puzi/map.js'),scene,read('puzi/roadlab.js'),read('puzi/app.js')]
     scripts=''.join('<script>'+s.replace('</script','<\\/script')+'</script>\n' for s in code)
     doc=read('puzi/index.html').replace('<!--scripts-->',scripts+'<!--'+read('THREE-LICENSE.txt')+'-->')
     Path('docs/puzi/index.html').write_text(doc)
