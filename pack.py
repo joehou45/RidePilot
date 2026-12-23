@@ -9,3 +9,6 @@ Path('RidePilot.html').write_text(html.replace('</html>','<!--'+read('THREE-LICE
 
 Path('docs').mkdir(exist_ok=True)
 Path('docs/index.html').write_bytes(Path('RidePilot.html').read_bytes())
+
+from puzi.pack import pack_city
+pack_city()

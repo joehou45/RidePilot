@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#134b42"><title>朴子市地圖 · RidePilot 嘉義縣</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--ink:#123e36;--green:#006451;--paper:#fffef9;--x:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right));--top:calc(16px + env(safe-area-inset-top));--bottom:calc(22px + env(safe-area-inset-bottom));--shadow:0 4px 24px #162f2822,0 1px 3px #13403519}
+body{margin:0;overflow:hidden;background:#e5ebe0;color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif}
+button,a,input{font:inherit;color:inherit}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;cursor:pointer;font-weight:700;background:#eff3ed;border:0;border-radius:13px;padding:9px 15px;text-decoration:none;touch-action:manipulation;white-space:nowrap}
+button:active,.btn:active{filter:brightness(.9);transform:translateY(1px)}
+button:hover,.btn:hover{filter:brightness(.95)}
+button:focus-visible,input:focus-visible{outline:3px solid #ed9d54}
+.primary{background:var(--green);color:white}
+.solid{background:var(--paper);box-shadow:var(--shadow)}
+canvas{display:block}#map,#scene,#rain{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#map{cursor:crosshair}#rain{pointer-events:none;opacity:0;background:repeating-linear-gradient(106deg,#d6edff55 0 1px,transparent 2px 57px);mask-image:repeating-linear-gradient(0deg,black,transparent 32px, transparent 83px);animation:pelt .28s linear infinite}
+@keyframes pelt{to{background-position:0 215px}}
+#atlas,#ride{position:fixed;inset:0}
+[hidden]{display:none!important}
+header,nav,.row,.actions,.bar,.logo,.tags{display:flex;align-items:center;gap:8px}
+header{position:absolute;top:var(--top);left:var(--x);right:var(--r);justify-content:space-between;pointer-events:none}
+header>*{pointer-events:auto}
+.logo{border-radius:17px;padding:10px 15px 10px 12px;gap:9px}
+.logo b{font-style:italic;letter-spacing:-.7px;font-size:19px}
+.logo span{border-left:1px solid #d4ddd7;padding-left:12px;font-weight:750;letter-spacing:1px}
+nav .solid{min-width:44px}
+#panel{position:absolute;bottom:var(--bottom);left:var(--x);width:356px;padding:21px;border-radius:23px}
+h1,h2,p{margin:0}
+h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:29px;letter-spacing:1px;line-height:1.2}
+small,.sub{font-weight:500;color:#566d63;font-size:13px}
+.kicker{color:#087660;font-size:12px;font-weight:750;letter-spacing:2px;margin-bottom:5px}
+#summary{margin:7px 0 14px}
+#places{display:flex;gap:7px;overflow:auto;scrollbar-width:none;padding:9px 0 15px}
+#places button{font-size:13px;border-radius:30px;min-height:35px;padding:7px 12px}
+#places button:nth-child(-n+3){background:#f9e6d5;color:#854019}input{width:100%;border:1px solid #cad9d0;background:#f7f9f5;border-radius:12px;padding:11px 13px;font-size:16px}
+#results{position:absolute;bottom:calc(100% + 7px);width:100%;left:0;max-height:32vh;overflow:auto;background:white;border-radius:14px;box-shadow:var(--shadow)}
+#results button{width:100%;justify-content:space-between;border-radius:0;background:white;text-align:left}
+#results:empty{display:none}
+.search{position:relative}
+.row{justify-content:space-between}
+.actions>button{flex:1;min-width:0;min-height:50px}
+.tools{position:absolute;right:var(--r);bottom:var(--bottom);display:grid;gap:5px}
+.tools button{font-size:21px;padding:7px;background:var(--paper);box-shadow:var(--shadow);min-width:46px}
+.tools .caption{font-size:13px}
+#credit{position:fixed;bottom:env(safe-area-inset-bottom);right:0;background:#fffef9e8;font-size:10px;padding:1px 7px;border-radius:6px 0 0 0;z-index:5}
+#credit a{text-decoration:none}
+#cancel{font-size:13px;min-height:34px;padding:7px}
+#loc{position:absolute;left:var(--x);top:var(--top);border-radius:17px;padding:12px 16px;max-width:57vw}
+#loc b{font-size:20px}#loc .sub{margin-top:3px;font-variant-numeric:tabular-nums}
+#radar{position:absolute;top:var(--top);right:var(--r);padding:0;overflow:hidden;flex-direction:column;gap:0;font-size:13px}
+#radar span{padding:7px}#mini{width:165px;height:132px}
+#options{position:absolute;top:calc(var(--top) + 92px);left:var(--x)}
+#options button{padding:8px 12px;min-height:39px;font-size:13px}
+#console{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--bottom);background:#0a231ff2;color:#fff;border-radius:22px;box-shadow:var(--shadow);padding:14px;width:min(515px,96vw)}
+#console .row{font-size:14px;margin:0 3px 9px;gap:4px}
+#console small{color:#c3dad2}
+#turns{display:flex;gap:6px;overflow:auto;scrollbar-width:none;margin-bottom:9px}
+#turns button{flex:1;color:#fff;background:#254740;font-size:14px;min-height:50px;padding:6px 10px}
+#turns strong{font:bold 24px Arial}
+#turns .chosen,#console .on{color:#0c3d32;background:#b3efac}
+#console .actions button{background:#f9fcf6;color:var(--ink)}
+#console .actions .on{background:#aff1a5}
+#console #halt{background:#ffae74;color:#432712}
+dialog{border:0;border-radius:22px;color:var(--ink);width:min(93vw,460px);padding:22px;background:var(--paper)}
+dialog::backdrop{background:#08261e77}
+dialog p{margin:12px 0}dialog .actions{margin-top:16px}
+@media(max-width:760px){
+ :root{--x:max(10px,env(safe-area-inset-left));--r:max(10px,env(safe-area-inset-right));--top:calc(10px + env(safe-area-inset-top))}
+ .logo{padding:9px 10px;gap:6px}.logo b{font-size:16px}.logo span{font-size:14px;padding-left:8px}
+ nav{gap:5px}nav .solid{padding:8px;font-size:13px;min-width:37px;min-height:40px}
+ #panel{width:auto;right:var(--r);padding:14px 16px;border-radius:19px}
+ #summary{margin:5px 0 9px;font-size:12px}h1{font-size:23px}#places{padding:7px 0 9px}
+ .kicker{display:none}.actions>button{min-height:45px}
+ .tools{bottom:calc(var(--bottom) + 240px)}
+ .tools button{min-width:41px;min-height:39px}
+ #mini{width:114px;height:95px}#loc{padding:10px 12px}#loc b{font-size:17px}
+ #loc .sub{font-size:11px}#console{padding:10px;border-radius:17px}#console .row{font-size:12px}
+ #options{top:calc(var(--top) + 79px)}#options button{font-size:12px;padding:6px 9px}
+ #console .actions button{font-size:14px;padding:8px}#turns button{font-size:13px}
+}
+@media(max-height:620px) and (orientation:portrait){.tools{grid-template-columns:1fr 1fr}#places{display:none}input{margin-bottom:8px}#summary{margin:2px 0 5px}}
+@media(max-height:520px) and (orientation:landscape){
+ #panel{left:var(--x);width:278px;padding:12px;bottom:var(--bottom);right:auto}.kicker,#places{display:none}#summary{font-size:12px;margin:5px 0}h1{font-size:21px}input{margin-bottom:7px;padding:7px}
+ .tools{bottom:var(--bottom)}.tools button{min-height:36px}
+ #console{width:min(64vw,440px);padding:8px;left:auto;right:var(--r);transform:none}
+ #console .row{margin-bottom:4px;font-size:12px}#turns{margin-bottom:5px}#turns button,#console .actions button{min-height:37px;font-size:13px;padding:4px 8px}
+ #mini{width:97px;height:72px}#loc{padding:8px 12px}#options{top:auto;bottom:var(--bottom)}
+ #options button{font-size:12px;padding:5px 8px}
+}
+@media(max-width:360px){.logo b{display:none}.logo span{border:0;padding:0}#console .actions{gap:5px}#options button{padding:5px 7px}}
+#near{position:absolute;left:var(--x);top:calc(var(--top) + 145px);border-left:4px solid #d7733f;padding:6px 10px;font-size:13px;min-height:34px;max-width:65vw;overflow:hidden}
+#status,#tip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#results button{font-size:14px;white-space:normal}
+button:disabled{opacity:.48}
+@media(max-height:520px){#near{top:calc(var(--top) + 87px);max-width:42vw}}
+@media(min-width:900px) and (min-height:521px){#console{left:var(--x);transform:none;width:clamp(365px,37vw,485px)}}
+@media(max-height:520px) and (orientation:landscape){
+ #places{display:flex;padding:0 0 5px}#places button{min-height:28px;padding:4px 9px}
+ #panel .actions button{min-height:36px;padding:5px 8px}
+ #results{bottom:0;max-height:45vh}
+}
+</style></head>
+<body>
+<div id="ride" hidden>
+ <canvas id="scene"></canvas><div id="rain"></div>
+ <div id="loc" class="solid"><small id="where"></small><div><b id="street"></b></div><div id="meter" class="sub"></div></div>
+ <button id="radar" class="solid"><canvas id="mini"></canvas><span>全市地圖 ⤢</span></button>
+ <div id="options" class="bar"><button class="solid" id="rainBtn">下雨</button><button class="solid" id="flip">迴轉</button><button class="solid" id="bars">車把</button></div>
+ <button class="solid" id="near" hidden></button><div id="console">
+  <div class="row"><b id="tip"></b><small id="status"></small></div>
+  <div id="turns"></div>
+  <div class="actions"><button id="manual">手動前進</button><button id="auto">巡航</button><button id="halt">煞停</button></div>
+ </div>
+</div>
+<div id="atlas">
+ <canvas id="map" aria-label="朴子市全市互動地圖"></canvas>
+ <header>
+ <div class="solid logo"><svg width="31" height="25" viewBox="0 0 35 27"><path d="M0 24L12 3 19 15 24 7 35 24Z" fill="#126350"/><path d="M9 25L18 13 24 20 19 20 16 16 10 25Z" fill="white"/><circle cx="28" cy="4" r="3.5" fill="#f08048"/></svg><b>RidePilot</b><span>朴子市</span></div>
+ <nav><a class="btn solid" href="../">回大溪</a><button id="help" class="solid">說明</button></nav>
+ </header>
+ <div class="tools"><button id="plus" aria-label="放大">＋</button><button id="minus" aria-label="縮小">−</button><button id="center" class="caption">定位</button><button id="fit" class="caption">全市</button></div>
+ <section id="panel" class="solid">
+ <div class="kicker">嘉義縣　/　PUZI CITY</div>
+ <div class="row"><h1 id="title">朴子市</h1><button id="cancel" hidden>清除目的地</button></div>
+ <p class="sub" id="summary"></p>
+ <div class="search"><input id="find" type="search" placeholder="搜尋店名、道路、地標或點選地圖" autocomplete="off"><div id="results"></div></div>
+ <div id="places"><button id="stores">附近商店</button><button id="food">餐飲</button><button id="mart">便利商店</button></div>
+ <div class="actions"><button id="enter">自由騎乘</button><button id="start" class="primary">巡航出發　→</button></div>
+ </section>
+</div>
+<div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · 內政部地政司 2026 · 通行待核</div>
+<dialog id="info">
+<h2>探索朴子市</h2>
+<p>拖曳地圖、雙指或滾輪縮放。藍色箭頭代表車輛，點地圖或搜尋可選目的地。定位會回到遊戲車輛。灰色細虛線只作地圖參考。</p>
+<p><b>手動前進</b>　點下一個路口的箭頭預選道路。遇到岔路未選方向會停車。雙向路段可按迴轉。鍵盤 W 前進，A／D 選左右，↑ 選直行，空白鍵煞停。</p>
+<p><b>巡航</b>　有目的地時沿規劃路線轉彎，抵達附近停車。未指定時自動探索。點方向可接手。C 巡航，M 展開地圖。位置和里程會保存在同一瀏覽器。</p>
+<p class="sub">來源為 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>，<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>。<a href="streets.json" download>下載路網與圖徵</a>。此處使用了內政部地政司 2026 年版<a href="https://data.gov.tw/dataset/178729">全臺灣 20 公尺網格數值地形模型 DTM 資料</a>，此開放資料依<a href="https://data.gov.tw/license">政府資料開放授權條款第 1 版</a>進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。</p>
+<p class="sub">店名與位置依 OSM 2026-12-21 快照，可能缺漏或變更，無即時營業資訊。地圖採 OSM 市界和道路。立式店牌為就近路側的模擬標記。地景、立面、標線、樹木、車流與天氣為模擬。單行與通行限制依圖資初篩，路況和交通規則未逐一現勘，請勿用於實際導航。</p>
+<div class="actions"><button id="reset">回山通路起點</button><button class="primary" id="close">關閉</button></div>
+</dialog>
+<!--scripts-->
+</body></html>

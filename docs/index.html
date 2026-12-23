@@ -79,9 +79,12 @@ header{top:calc(var(--edge) + var(--top))}
  #rec button{padding:5px 8px}
  #rec #rolling{min-width:110px;font-size:14px}
 }
+#puziLink{position:fixed;right:calc(14px + var(--right));top:calc(var(--top) + 14px);background:#0c453eed;color:white;border-radius:12px;padding:12px 16px;z-index:5;text-decoration:none;font-weight:700;box-shadow:0 3px 10px #0003}
+body:not(.clean) #puziLink{display:none}
+@media(max-width:760px){#puziLink{top:calc(var(--top) + 72px);font-size:13px;padding:10px 12px}}
 </style>
 <body class="clean"><canvas id="scene"></canvas><canvas id="rain"></canvas>
-<div id="lens"></div><div id="review"><button id="before">原版</button><button id="after" class="sel">擬真</button><button id="again">試騎起點</button><button id="full">全程起點</button><button id="clean">儀表</button></div>
+<a id="puziLink" href="./puzi/">朴子市地圖 ↗</a><div id="lens"></div><div id="review"><button id="before">原版</button><button id="after" class="sel">擬真</button><button id="again">試騎起點</button><button id="full">全程起點</button><button id="clean">儀表</button></div>
 <div id="rec"><i></i><span id="stamp"></span><button id="rolling">▶ 巡航前進</button><button id="hold">暫停</button><button id="shower">下雨</button></div>
 <header><div class="panel route"><div class="row spread"><div class="row brand"><svg width="32" height="26" viewBox="0 0 35 27"><path d="M0 24L12 3 19 15 24 7 35 24Z" fill="#286558"/><path d="M9 25L18 18 13 15 16 10 16 14 24 18 16 25" fill="#fffef3"/><circle cx="28" cy="4" r="3.5" fill="coral"/></svg>RidePilot</div><span class="tag">大溪 · 試跑 01</span></div><strong><span class="road">4</span><span id="street">瑞安路二段</span></strong><div class="sub">石門水庫方向 ・ 終點為環湖路口</div></div>
 <div class="tools"><div class="row actions dark panel"><b id="time"></b><button id="weather" aria-label="切換晴雨"></button><button id="hidetoggle" aria-label="收合儀表">簡</button><button id="pause" aria-label="暫停與旅程選單">☰ 旅程</button></div>
