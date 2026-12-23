@@ -65,7 +65,7 @@ function restoreTrip(){
 }
 restoreTrip()
 function resetTrip(){
- stop();incoming=null;current=spawn;offset=30;km=0;yaw=current.angle;visited.clear();cancelPlan();saveTrip()
+ stop();clearDriver();resetView();incoming=null;current=spawn;offset=30;km=0;yaw=current.angle;visited.clear();cancelPlan();saveTrip()
 }
 function planTo(hit,label){
  // Dijkstra on directed OSM node IDs. Finish at the projection, not an arbitrary nearby junction.
@@ -134,17 +134,20 @@ function stop(note=''){
  mode='pause';speed=0;message=note;saveTrip()
 }
 function go(auto){
+ clearDriver()
  if(!auto&&target)cancelPlan()
  if(auto)planned=null
  mode=auto?'auto':'manual';message=''
 }
 function choose(e){
+ clearDriver()
  let j=decision()
  if(!j.opts.includes(e))return
  cancelPlan();planned={node:j.e.b,edge:e};go(false)
 }
 function advance(dt){
  if(mode==='pause')return
+ if(mode==='free'){freeStep(dt);return}
  let j=nextPlan(),gap=target?remaining():Infinity
  let wait=mode==='manual'&&!j.choice&&j.opts.length>1
  let need=wait?Math.min(gap,j.d):gap
@@ -153,6 +156,11 @@ function advance(dt){
  if(typeof vehicles!=='undefined')for(let car of vehicles){
   if(car.node.visible&&car.edge===current&&car.s>offset)
    speedLimit=Math.min(speedLimit,Math.max(0,(car.s-offset-7)*.8))
+ }
+ for(let p of walkers)if(p.cross&&!p.wait&&p.e){
+  let d=project(current,p.x,p.z)
+  if(d>offset&&Math.hypot(...relative(current,p.x,p.z))<current.width+.4)
+   speedLimit=Math.min(speedLimit,Math.max(0,(d-offset-3)*1.4))
  }
  let aim=Math.min(speedLimit,Math.sqrt(6*need))*(state.rain?.78:1)
  speed=clamp(aim,Math.max(0,speed-dt*4),speed+dt*3.5)

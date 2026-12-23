@@ -2,12 +2,12 @@ let last=performance.now(),hudTime=0,previous='',saveTime=0
 function showRide(run){
  $('find').blur();$('atlas').hidden=true;$('ride').hidden=false;ride=true
  try{init3D()}catch(e){openMap();$('summary').textContent='3D 需要 WebGL 支援，目前可使用全市地圖。';console.error(e);return}
- for(let car of vehicles){car.node.visible=false;car.edge=null}
+ for(let car of vehicles){car.node.visible=false;car.edge=null;car.initial=false}
  resize();if(run)go(true);else stop()
  last=performance.now();hud();renderCity(.02)
 }
 function openMap(){
- stop();ride=false;$('ride').hidden=true;$('atlas').hidden=false
+ stop();releaseControls();ride=false;$('ride').hidden=true;$('atlas').hidden=false
  refreshMap();if(target)fit();else focusOn(...here(),.82)
 }
 function resize(){
@@ -22,8 +22,18 @@ function hud(){
  $('meter').textContent=Math.round(speed*3.6)+' km/h　'+km.toFixed(2)+' km　海拔 '+Math.round(height(x,z))+' m'
  $('tip').textContent=message||((target&&!j.choice)?'即將抵達':fmt(j.d)+' 後'+(mode==='auto'?'自動轉向':' · 預選方向'))
  $('status').textContent=target?target.label+' '+fmt(remaining()):mode==='auto'?'自由巡航':mode==='manual'?'手動騎乘':'已停車'
+ $('turns').hidden=!!driver
+ $('wheel').hidden=!driver
+ $('manual').classList.toggle('on',mode==='free')
+ $('manual').textContent=driver&&mode==='pause'?'繼續駕駛':'自由駕駛'
+ $('face').textContent=Math.abs(look)>.05?'回正':'左看'
+ $('rightLook').hidden=Math.abs(look)>.05
+ if(driver){
+  $('tip').textContent=message||'按住左右轉向 · 拖曳街景轉頭'
+  $('status').textContent=mode==='free'?'自由駕駛':'已停車'
+  $('wheel').style.setProperty('--steer',directionInput())
+ }
  $('auto').classList.toggle('on',mode==='auto')
- $('manual').classList.toggle('on',mode==='manual')
  $('flip').disabled=!current.rev
  let key=[j.e.a,j.e.b,j.choice?.b,mode].join('/')
  if(key!==previous){
@@ -44,11 +54,17 @@ function hud(){
   let [p,d]=near[0];el.textContent='附近 · '+p[0]+'　'+Math.round(d)+' m'
   el.onclick=()=>{openMap();selectPlace(...p)}
  }
+ let school=nearestSchool(x,z)
+ if(school){
+  el.hidden=false;el.textContent='看校門 · '+school.name+'　'+fmt(Math.hypot(school.x-x,school.z-z))
+  el.onclick=()=>aimAt(school.x,school.z)
+ }
+ if(Math.abs(head)>.35)el.hidden=true
  drawMap(true)
 }
 function reverse(){
  if(!current.rev)return
- stop();cancelPlan();offset=current.len-offset;incoming=null;current=current.rev;yaw=current.angle;saveTrip();hud()
+ stop();clearDriver();resetView();cancelPlan();offset=current.len-offset;incoming=null;current=current.rev;yaw=current.angle;saveTrip();hud()
 }
 function widthLabel(e){
  let {m,source}=e.section
@@ -82,10 +98,13 @@ $('flip').onclick=reverse
 $('enter').onclick=()=>showRide(false)
 $('start').onclick=()=>showRide(true)
 $('radar').onclick=openMap
-$('manual').onclick=()=>{go(false);hud()}
+bindDrive()
+$('manual').onclick=()=>{drive();hud()}
+$('face').onclick=()=>{look=Math.abs(look)>.05?0:-Math.PI/2}
+$('rightLook').onclick=()=>{look=Math.PI/2}
 $('auto').onclick=()=>{go(true);hud()}
 $('halt').onclick=()=>{stop();hud()}
-$('bars').onclick=()=>{cockpitOn=!cockpitOn;$('bars').textContent=cockpitOn?'車把':'顯示車把'}
+$('bars').onclick=()=>{cockpitOn=!cockpitOn;$('bars').textContent=cockpitOn?'車把':'顯示'}
 $('rainBtn').onclick=()=>{
  state.rain=!state.rain;$('rain').style.opacity=state.rain?.5:0
  $('rainBtn').textContent=state.rain?'放晴':'下雨'
@@ -99,15 +118,14 @@ window.onkeydown=e=>{
  if(key==='m'){ride?openMap():showRide(false);return}
  if(!ride)return
  if(key===' '||key==='s'||key==='arrowdown'){e.preventDefault();stop()}
- if(key==='w')go(false)
+ let control=driveKey(e)
+ if(['a','d','w','q','e'].includes(control)){
+  e.preventDefault();pressed.add(control)
+  if(!['q','e'].includes(control)&&mode!=='free')drive()
+ }
+ if(key==='r')look=0
  if(key==='c')go(true)
  if(key==='u')reverse()
- let angle=({a:-1.57,d:1.57,arrowleft:-1.57,arrowright:1.57,arrowup:0})[key]
- if(angle!==undefined){
-  let j=decision()
-  let opts=j.opts.filter(r=>Math.abs(turn(j.e,r)-angle)<1.12).sort((a,b)=>Math.abs(turn(j.e,a)-angle)-Math.abs(turn(j.e,b)-angle))
-  if(opts.length)choose(opts[0])
- }
  hud()
 }
 let slowFrames=0

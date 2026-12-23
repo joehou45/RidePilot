@@ -1,7 +1,7 @@
 const canvas=$('map'),mapPos={x:0,z:0,k:1},labels=[],pins=[],hits=[],streets=new Map()
 let fitScale=.03,zoomed=false
 const shops=city.shops.map(([name,x,z,i,group,kind])=>[name||group,x,z,i,group,kind,!!name])
-const flagNames=['配天宮','朴子市公所','朴子國小','東石高中','朴子醫院','牛挑灣朝天宮','雙溪國小','祥和國小','大同國小']
+const flagNames=['大同國小','配天宮','朴子市公所','朴子國小','東石高中','朴子醫院','牛挑灣朝天宮','雙溪國小','祥和國小']
 city.places.sort((a,b)=>(flagNames.includes(a[0])?flagNames.indexOf(a[0]):100)-(flagNames.includes(b[0])?flagNames.indexOf(b[0]):100))
 for(let e of links)if(e.name&&(!streets.has(e.name)||streets.get(e.name).len<e.len))streets.set(e.name,e)
 const named=[...streets.values()].sort((a,b)=>b.size-a.size||b.len-a.len)
@@ -21,7 +21,7 @@ function focusOn(x,z,k){
  mapPos.z=z-(narrow?(rect.top+68-innerHeight)/2:0)/mapPos.k
  zoomed=true;drawMap()
 }
-function here(){return point(current,offset)}
+function here(){return driver?[driver.x,driver.z]:point(current,offset)}
 function sizeCanvas(el){
  let w=el.clientWidth,h=el.clientHeight,dpr=Math.min(devicePixelRatio,2)
  if(el.width!==Math.round(w*dpr)||el.height!==Math.round(h*dpr)){el.width=w*dpr;el.height=h*dpr}
@@ -67,6 +67,10 @@ function drawMap(mini=false){
   c.setLineDash([3/k,3/k]);c.lineWidth=1/k;c.strokeStyle='#aeb8ae'
   for(let [,pts] of city.lines){trace(pts);c.stroke()}
   c.setLineDash([])
+ }
+ if(k>.08)for(let s of campuses){
+  trace(s.poly);c.fillStyle='#bee0ce';c.fill()
+  c.lineWidth=1/k;c.strokeStyle='#589884';c.stroke()
  }
  if(k>.23){
   c.fillStyle='#cfcdc1'
@@ -160,11 +164,19 @@ function refreshMap(){
  $('start').textContent=target?'導航巡航　→':'巡航出發　→'
  $('enter').textContent=target?'返回騎乘':'自由騎乘'
  $('cancel').hidden=!target
+ $('visit').hidden=!target?.school
+ if(target?.school){
+  let s=target.school
+  $('summary').textContent=fmt(remaining())+' · '+(s.street||'校地附近')+' · 校門為模擬'
+  $('visit').onclick=()=>visitSchool(s)
+ }
  $('find').value='';$('results').replaceChildren();drawMap()
 }
 function selectPlace(n,x,z,id,group,kind,namedShop){
- let h=closest(x,z)
+ let school=campuses.find(s=>s.id===id)
+ let h=school?.stop||closest(x,z)
  planTo(h,n||nameOf(h.e))
+ if(school&&target)target.school=school
  if(group&&target)target.shop={id,group,kind,namedShop,x,z}
  refreshMap()
  const [a,b]=here()

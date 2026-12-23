@@ -74,7 +74,8 @@ function init3D(){
   let map=texture(crown(i));map.colorSpace=T.SRGBColorSpace
   flora.push(new T.MeshLambertMaterial({map,alphaTest:.48,side:T.DoubleSide}))
  }
- for(let i=0;i<8;i++)makeVehicle(i,i%2?-1:1)
+ initPeople()
+ for(let i=0;i<14;i++)makeVehicle(i,i%2?-1:1)
 }
 function vert(x,z,h=0){return [x,height(x,z)+h,z]}
 function sheet(){return {xyz:[],colors:[],uv:[],section:[],segments:[]}}
@@ -131,16 +132,24 @@ function rebuild(x,z){
     tri(walls,...f.map(i=>vert(...poly[i],-.18)),0x71a9af)
   }
  }
+ campusScene(x,z,boxes,trees,glass,add)
  let houses=city.houses.filter(([,p])=>Math.hypot(p[0][0]-x,p[0][1]-z)<(reduced?152:265))
  for(let [id,p] of houses){
-  let top=height(...p[0])+5+id%4*3,roof=p.map(([u,v])=>[u,top,v])
+  let school=schoolBuildings.has(id),top=height(...p[0])+(school?11.8:5+id%4*3),roof=p.map(([u,v])=>[u,top,v])
+  civicFront(id,p,top,walls,boxes,add)
   for(let f of T.ShapeUtils.triangulateShape(p.map(v=>new T.Vector2(...v)),[]))tri(walls,...f.map(i=>roof[i]),0xb1ae9f)
   for(let i=0;i<p.length;i++){
    let j=(i+1)%p.length,base=vert(...p[i],-1)
-   quad(walls,base,vert(...p[j],-1),roof[j],roof[i],[0xc7b5a0,0xdedacb,0xcac9c4][id%3])
+   quad(walls,base,vert(...p[j],-1),roof[j],roof[i],school?0xe3cdb1:[0xc7b5a0,0xdedacb,0xcac9c4][id%3])
    if(Math.hypot(p[i][0]-x,p[i][1]-z)>(reduced?75:140))continue
    let [u,v]=p[i],[a,b]=p[j],len=Math.hypot(a-u,b-v)
-   if(len>90)continue
+   if(school&&len>4){
+    for(let y=top-3.5;y>base[1]+1;y-=3.55){
+     add(boxes,(u+a)/2,y,(v+b)/2,len,.34,1.33,-Math.atan2(b-v,a-u),0xb06b4a)
+     for(let t=1;t<len;t+=4.8)add(boxes,mix(u,a,t/len),y+1.7,mix(v,b,t/len),.34,3.5,.85,-Math.atan2(b-v,a-u),0xf1e1be)
+    }
+   }
+   if(len>90&&!school)continue
    for(let t=1.6;t<len-1;t+=3.1)for(let y=top-1.8;y>base[1]+2;y-=3.1)
     add(glass,mix(u,a,t/len),y,mix(v,b,t/len),1.83,1.44,.14,-Math.atan2(b-v,a-u),0x42575c)
   }
@@ -156,6 +165,7 @@ function rebuild(x,z){
    sr=(Math.imul(P[e.a][2],1664525)^Math.imul(e.way,1103515245)^Math.imul(sign*d,2246822519))>>>0
    let [u,v]=point(e,d,sign*(w+4.6)),y=streetLevel(e,d)
    if(Math.hypot(u-x,v-z)>(reduced?118:206))continue
+   if(schoolAt(u,v)||schoolAt(...point(e,d,sign*(w+8))))continue
    let town=Math.hypot(u-2900,v-4100)<1080||urban.some(poly=>inside(u,v,poly))
    if(!town&&rand()>.50)continue
    let hit=closest(u,v,nearEdges(u,v,18))
@@ -247,54 +257,24 @@ function riderPoint(e,d,prev,next){
 function trafficRoad(e){
  return e.size>=2&&(e.one||e.section.lanes>1)&&(e.section.m-e.section.divider)/e.section.lanes>=2.6
 }
-function traffic(x,z,dt){
- for(let c of vehicles){
-  if(c.node.visible&&Math.hypot(c.node.position.x-x,c.node.position.z-z)<3.4){
-   c.edge=null;c.node.visible=false
-  }
-  if(!c.edge||Math.hypot(c.node.position.x-x,c.node.position.z-z)>190){
-   let roads=[...nearEdges(x,z,115)].filter(e=>trafficRoad(e)&&e.len>19)
-   c.node.visible=false;if(!roads.length)continue
-   let e=c.i===0&&!c.initial&&trafficRoad(current)&&current.len-offset>55?current:roads[Math.floor(rand()*roads.length)]
-   if(e===current&&!c.initial){c.s=offset+35;c.edge=e;c.initial=true;continue}
-   if(e.rev&&rand()<.5)e=e.rev
-   let d=e.len*rand(),[a,b]=point(e,d)
-   if(Math.hypot(x-a,z-b)<33)continue
-   c.edge=e;c.s=d
-  }
-  let e=c.edge,step=dt*(c.scooter?6:7.5)
-  if(c.s+step>=e.len){
-   let opts=options(e).filter(trafficRoad)
-   if(!opts.length){c.edge=null;c.node.visible=false;continue}
-   c.edge=e=opts.sort((a,b)=>Math.abs(turn(e,a))-Math.abs(turn(e,b)))[0];c.s=0
-  }
-  let [a,b]=point(e,c.s+step,lane(e))
-  let clear=Math.hypot(a-x,b-z)>3.5&&vehicles.every(v=>v===c||!v.node.visible||Math.hypot(a-v.node.position.x,b-v.node.position.z)>6)
-  if(!clear){
-   c.stalled=(c.stalled||0)+dt
-   if(!c.node.visible||c.stalled>4){c.edge=null;c.node.visible=false;c.stalled=0}
-   continue
-  }
-  c.stalled=0
-  c.s+=step;c.node.position.set(a,streetLevel(e,c.s)+.033,b)
-  let from=Math.max(0,c.s-1.35),to=Math.min(e.len,c.s+1.35)
-  c.node.rotation.set(-Math.atan2(streetLevel(e,to)-streetLevel(e,from),to-from),Math.PI/2-e.angle,0,'YXZ')
-  c.node.visible=true
- }
-}
 function renderCity(dt){
  let [x,z]=here(),j=nextPlan(),angle=current.angle
  let future=target?route[0]:options(current).length===1?options(current)[0]:j.choice
- if(future&&current.len-offset<7&&Math.abs(turn(current,future))<2.7)
+ if(!driver&&future&&current.len-offset<7&&Math.abs(turn(current,future))<2.7)
   angle+=turn(current,future)*.44*(1-(current.len-offset)/7)
+ viewStep(dt)
+ if(driver)angle=driver.angle
  let change=delta(yaw,angle)
- yaw+=change*(1-Math.exp(-dt*8))
- lean=mix(lean,clamp(change*.18,-.083,.083),Math.min(1,dt*7))
- let [u,v]=riderPoint(current,offset,incoming,future),a=Math.cos(yaw),b=Math.sin(yaw),h=streetLevel(current,offset)
+ yaw=driver?angle:yaw+change*(1-Math.exp(-dt*8))
+ lean=mix(lean,clamp(driver?driver.rate*speed*.015:change*.18,-.14,.14),Math.min(1,dt*7))
+ let [u,v]=driver?[x,z]:riderPoint(current,offset,incoming,future),a=Math.cos(yaw+head),b=Math.sin(yaw+head),h=streetLevel(current,offset)
  rebuild(u,v);traffic(u,v,dt)
  camera.position.set(u,h+1.39,v)
  let pitch=clamp((height(u+a*5,v+b*5)-height(u-a*5,v-b*5))/10,-.09,.09)-.068
- camera.lookAt(u+a,h+1.39+pitch,v+b);camera.rotateZ(-lean)
+ let glance=clamp(Math.abs(head)/1.36,0,1)
+ let fov=63+glance*clamp((1-camera.aspect)*64,0,32)
+ if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
+ camera.lookAt(u+a,h+1.39+pitch+glance*.157,v+b);camera.rotateZ(-lean)
  sky.position.copy(camera.position)
  if(Math.hypot(u-shadowX,v-shadowZ)>18){
   sun.position.set(u+45,h+69,v+39);sun.target.position.set(u,h,v)
@@ -303,8 +283,11 @@ function renderCity(dt){
  ambient.intensity=state.rain?1.61:1.34;sun.intensity=state.rain?.31:2.36;sky.material.uniforms.wet.value=+state.rain
  scene.fog.near=reduced?32:65;scene.fog.far=reduced?88:state.rain?130:194
  for(let m of signs.children){
+  if(m.userData.fixed)continue
   let t=m.userData.angle
   m.rotation.y=t+((u-m.position.x)*Math.sin(t)+(v-m.position.z)*Math.cos(t)<0?Math.PI:0)
  }
- drawCockpit();reflectionPass(u,v,h,dt);renderer.render(scene,camera)
+ drawCockpit()
+ if(cockpit.visible){cockpit.visible=Math.abs(head)<.75;cockpit.position.x=-Math.sin(head)}
+ reflectionPass(u,v,h,dt);renderer.render(scene,camera)
 }
